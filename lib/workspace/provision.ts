@@ -5,8 +5,6 @@ import { db } from '@/app/db';
 import {
   authoringPolicies,
   roleBindings,
-  users,
-  workspaceInvites,
   workspaceLicenses,
   workspaceMemberships,
   workspaces,
@@ -18,11 +16,6 @@ import {
   parseWorkspaceSettings,
 } from '@/lib/onboarding/workspaceSettings';
 import { withDbSession, withTenant } from '@/lib/db/tenantContext';
-import {
-  buildClaimUrl,
-  hashInviteToken,
-  mintInviteToken,
-} from '@/lib/workspace/invites';
 import {
   defaultTierForSku,
   getTier,
@@ -219,16 +212,6 @@ export async function provisionWorkspace(
   const workspace = mapJsonWorkspace(bundle.workspace);
   const license = mapJsonLicense(bundle.license);
 
-  if (input.ownerUserId) {
-    await withTenant(workspaceId, actorId, async (tx) => {
-      await ensureDefaultFacultyJoinLinkTx(tx, {
-        workspaceId,
-        ownerUserId: input.ownerUserId ?? null,
-        existingSettings: initialSettings,
-      });
-    });
-  }
-
   await logAudit({
     actorUserId: input.actorUserId ?? input.ownerUserId ?? null,
     actorClerkId: input.actorClerkId ?? null,
@@ -306,59 +289,6 @@ async function ensureOnboardingSettingsTx(
       updatedAt: new Date(),
     })
     .where(eq(workspaces.id, workspaceId));
-}
-
-async function ensureDefaultFacultyJoinLinkTx(
-  tx: Tx,
-  opts: {
-    workspaceId: string;
-    ownerUserId: string | null;
-    existingSettings: Record<string, unknown>;
-  },
-): Promise<void> {
-  if (!opts.ownerUserId) return;
-  const owner = await tx.query.users.findFirst({
-    where: eq(users.id, opts.ownerUserId),
-    columns: { email: true },
-  });
-  const email = owner?.email?.trim().toLowerCase();
-  if (!email) return;
-
-  try {
-    const token = mintInviteToken();
-    const tokenHash = hashInviteToken(token);
-    const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
-    await tx
-      .update(workspaceInvites)
-      .set({ expiresAt: new Date() })
-      .where(
-        and(
-          eq(workspaceInvites.workspaceId, opts.workspaceId),
-          sql`lower(${workspaceInvites.email}) = ${email}`,
-          isNull(workspaceInvites.claimedAt),
-        ),
-      );
-    await tx.insert(workspaceInvites).values({
-      workspaceId: opts.workspaceId,
-      email,
-      role: 'instructor',
-      tokenHash,
-      expiresAt,
-    });
-    const claimUrl = buildClaimUrl(token);
-    await tx
-      .update(workspaces)
-      .set({
-        settings: {
-          ...opts.existingSettings,
-          defaultFacultyInviteClaimUrl: claimUrl,
-        },
-        updatedAt: new Date(),
-      })
-      .where(eq(workspaces.id, opts.workspaceId));
-  } catch {
-    // Non-fatal — owner can mint invites from Workspace → Team.
-  }
 }
 
 async function ensureDefaultAuthoringPolicyTx(

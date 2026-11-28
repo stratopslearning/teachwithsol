@@ -58,8 +58,11 @@ export const PUBLIC_PAGE_PATHS = [
   '/sitemap.xml',
   '/login',
   '/signup',
-  // Workspace owner claim: page shows a sign-in CTA; POST still needs a session.
+  // Invite claims: the pages show sign-in / sign-up CTAs that return to the
+  // invite; claiming still needs a session.
   '/workspaces/claim',
+  '/student/claim',
+  '/staff/claim',
   '/lti/bridge',
   // OAuth discovery metadata (RFC 8414 / 9728), read before anyone signs in.
   '/well-known',

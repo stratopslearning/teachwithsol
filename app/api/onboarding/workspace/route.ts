@@ -4,8 +4,11 @@ import { z } from 'zod';
 import { readJsonBody } from '@/lib/api/readJsonBody';
 import { extractRequestMeta, logAudit } from '@/lib/audit';
 import { getOrCreateUser } from '@/lib/getOrCreateUser';
+import { listBoundWorkspaceIds } from '@/lib/authz/gates';
 import {
   ACTIVE_WORKSPACE_COOKIE,
+  FREE_TRIAL_DAYS,
+  grantWorkspaceCompAccess,
   personalCreatorSlug,
   provisionWorkspace,
 } from '@/lib/workspace';
@@ -29,6 +32,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
   }
 
+  // Onboarding is a one-time step. Anyone who already teaches somewhere goes
+  // back to the dashboard router (also stops minting fresh trials).
+  if ((await listBoundWorkspaceIds(user.id)).length > 0) {
+    return NextResponse.json(
+      { error: 'You already have a workspace.', code: 'already_onboarded', redirectTo: '/dashboard' },
+      { status: 409 },
+    );
+  }
+
   const isTeach = parsed.data.path === 'teach';
   const displayName =
     parsed.data.departmentName?.trim() ||
@@ -42,7 +54,7 @@ export async function POST(req: NextRequest) {
     ? personalCreatorSlug(user.id)
     : `dept-${user.id.slice(0, 8)}-${Date.now().toString(36)}`;
 
-  const { workspace } = await provisionWorkspace({
+  const { workspace, created } = await provisionWorkspace({
     slug,
     name: isTeach ? `${displayName} (Creator)` : displayName,
     type: isTeach ? 'creator' : 'department',
@@ -50,6 +62,17 @@ export async function POST(req: NextRequest) {
     actorUserId: user.id,
     actorClerkId: user.clerkId,
   });
+
+  // Every self-serve workspace starts on a free trial so a new professor can
+  // build and teach right away (Creator would otherwise start `incomplete`
+  // and be blocked until billing). Only a brand-new workspace gets one.
+  let trialEndsAt: Date | null = null;
+  if (created) {
+    ({ periodEnd: trialEndsAt } = await grantWorkspaceCompAccess({
+      workspaceId: workspace.id,
+      days: FREE_TRIAL_DAYS,
+    }));
+  }
 
   // Authority is role_bindings (owner written by provisionWorkspace). Global
   // STUDENT/PROFESSOR shells are no longer promoted on onboarding.
@@ -62,7 +85,11 @@ export async function POST(req: NextRequest) {
     targetType: 'workspace',
     targetId: workspace.id,
     tenantId: workspace.id,
-    metadata: { path: parsed.data.path, slug: workspace.slug },
+    metadata: {
+      path: parsed.data.path,
+      slug: workspace.slug,
+      trialEndsAt: trialEndsAt?.toISOString() ?? null,
+    },
     ip: meta.ip,
     userAgent: meta.userAgent,
   });

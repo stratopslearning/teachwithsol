@@ -24,7 +24,7 @@ export function TeachingPaywallBanner({
     >
       <p className="font-medium text-ink">
         {reason?.trim() ||
-          'Pilot ended. Finish billing to keep teaching, or ask SOL to restore access.'}
+          'Teaching is paused for this workspace. Add billing to keep teaching, or contact SOL.'}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         {showCheckout ? (

@@ -64,4 +64,31 @@ describe.skipIf(skip)('wf.onboarding.provision', () => {
       expect(binding?.scopeType).toBe('organization');
     });
   }
+
+  it('self-serve creator: blocked until the free trial is granted, then can teach', async () => {
+    const owner = await makeUser(db, { email: `prov-trial-${Date.now()}@isolation.test` });
+    cleanupUsers.push(owner.id);
+    const { provisionWorkspace } = await import('@/lib/workspace/provision');
+    const {
+      FREE_TRIAL_DAYS,
+      assertWorkspaceAllowsTeaching,
+      getWorkspaceTrialStatus,
+      grantWorkspaceCompAccess,
+    } = await import('@/lib/workspace/entitlement');
+
+    const { workspace, created } = await provisionWorkspace({
+      type: 'creator',
+      name: 'Trial creator',
+      slug: `prov-trial-${Date.now()}`.slice(0, 40),
+      ownerUserId: owner.id,
+      actorUserId: owner.id,
+    });
+    cleanupWs.push(workspace.id);
+    expect(created).toBe(true);
+    expect((await assertWorkspaceAllowsTeaching(workspace.id)).ok).toBe(false);
+
+    await grantWorkspaceCompAccess({ workspaceId: workspace.id, days: FREE_TRIAL_DAYS });
+    expect((await assertWorkspaceAllowsTeaching(workspace.id)).ok).toBe(true);
+    expect((await getWorkspaceTrialStatus(workspace.id))?.daysLeft).toBe(FREE_TRIAL_DAYS);
+  });
 });

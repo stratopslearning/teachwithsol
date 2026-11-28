@@ -1,174 +1,101 @@
 ---
 title: Faculty onboarding
-description: From first sign-up through a teaching term on SOL. Verify, join sections, upload materials, author work, enroll students, and teach day to day.
+description: From sign-up to your first class on SOL. Create a course, add materials, let SOL draft a quiz, and invite students.
 audience: faculty
 order: 1
 ---
 
 # Faculty onboarding
 
-This guide walks faculty from first account creation through a running term on SOL.
+This guide takes you from creating an account to a class your students can use.
 
 **Live app:** [https://app.teachwithsol.com](https://app.teachwithsol.com) (or the school-specific host your admin shares). Marketing and demos: [https://www.teachwithsol.com](https://www.teachwithsol.com).
 
-SOL is invite-only at most institutions. New accounts start as **students**. After we verify your school affiliation, we promote you to **professor**.
-
-## What is the teaching loop?
-
-Once you can sign in as faculty, the intended path is:
-
-1. **Join** your section(s) with a faculty enrolment code
-2. **Upload materials** (syllabus, notes, slides) under **Materials**
-3. **Author** a draft course from those materials (lessons, practice, quizzes)
-4. **Review and release** only what you approve
-5. **Share** the learner enrolment code with students
-6. **Teach** with the course tutor, assessments, Attention queue, and analytics
-
-Grading is one pillar of that loop, not the whole product. See [About SOL](/docs/about-sol).
-
 ## At a glance
 
-| Step | Who | What happens |
-| --- | --- | --- |
-| 1 | You | Sign up / sign in with your **school email** |
-| 2 | You | Notify us that you need professor access |
-| 3 | SOL / admin | Verify and set your role to **Professor** |
-| 4 | Admin | Create course(s) and section(s); share **faculty enrolment codes** |
-| 5 | You | Join each section with the faculty code |
-| 6 | You | Upload materials → author → release work |
-| 7 | You | Share the **learner enrolment code** with students |
-| 8 | You | Monitor Attention, gradebook, and analytics |
+| Step | What happens |
+| --- | --- |
+| 1 | Sign up, then choose **I teach** |
+| 2 | SOL creates your teaching workspace, free for 30 days (no card needed) |
+| 3 | Create your course. SOL adds its first section |
+| 4 | Add course materials |
+| 5 | Ask SOL in **Authoring** to draft your first quiz, review it, publish and release |
+| 6 | Invite your students with the join code or email invites |
 
-Optional later: connect an AI agent via **Agent Access** (see [Agent Access](/docs/professor-agent-access)).
+Your **Overview** page shows these steps as a checklist. Each step is ticked off from what you've actually done, and the next one has a button.
 
-## What should I prepare before I start?
+## Step 1: Create your account
 
-Have ready:
+1. Open [https://app.teachwithsol.com](https://app.teachwithsol.com) and choose **Sign up**
+2. Use your **school email** when you can
+3. On **What brings you to SOL?** choose **I teach** and then **Create my teaching workspace**
 
-- Your **institutional email**
-- Course / section names for this term
-- A way to reach your SOL admin or operations contact
+If someone invited you (a workspace invite, a co-teacher invite, or a student invite), open the link from the email first. You can create your account from that page and you'll come straight back to the invite.
 
-You do **not** create the course catalog yourself. Admins create courses and sections; you join with a faculty code.
+### Department or program
 
-## Step 1: Create your account (school email)
+Choose **My department is exploring SOL** to create a shared workspace for your program, also free for 30 days. Invite colleagues from the **Workspace** page. To keep a department workspace after the trial, [contact us](mailto:founders@teachwithsol.com).
 
-1. Open [https://app.teachwithsol.com](https://app.teachwithsol.com) (or your institution’s SOL app URL)
-2. Choose **Sign up** (path may be `/signup` or `/learning/signup` depending on the host)
-3. Register with your **school email** when possible
-4. Complete verification if prompted, then sign in
+## Step 2: Create your course
 
-### Right after sign-in
+Open **Courses** and create your first course. A title is enough. SOL creates its first section, with a learner join code, for you.
 
-New accounts are **Student** by default. Until we promote you:
+Co-teaching? Ask the instructor for a **faculty code** and enter it under **Co-teaching a section?** on your Overview page.
 
-- You land on the **student** dashboard
-- You will **not** see Faculty sidebar items yet
+## Step 3: Add materials
 
-Do **not** enroll in sections as a student while waiting. Wait for the role change.
+Open **Materials** for the course and upload slides, readings or notes, or add allowed URLs. Wait until the status is **Ready**. Everything SOL writes for the course is grounded in these files. See [Course materials](/docs/professor-materials).
 
-## Step 2: Notify us for verification
+## Step 4: Let SOL draft your first quiz
 
-Tell your SOL admin (or operations contact) that you need professor access. Include:
+Open **Authoring** for the course and ask for what you need, for example "a 10-question quiz on week 1". SOL shows each step as it works, then lists what it changed.
 
-- Full name
-- School email on the account
-- Institution / department
-- Courses and sections for this term
-- Preferred start date / term
+1. **Review** the draft in the outline. Ask SOL to change anything.
+2. **Publish** creates it for your sections but keeps it hidden.
+3. **Release** makes it visible to students. SOL asks you to confirm first.
 
-> If your institution already has a SOL admin, they can promote you from **Dashboard → People** without an external ticket.
+Details: [Authoring from materials](/docs/professor-authoring). You can still write quizzes by hand under **Assignments → New quiz**.
 
-## Step 3: Role set to Professor
+## Step 5: Invite your students
 
-After promotion:
+From the course's **Sections** tab, either:
 
-1. Sign out and sign back in (or hard-refresh)
-2. You should land on the **Faculty** dashboard
-3. Sidebar includes Overview, Sections, Materials, Authoring, Assignments, Attention, Analytics, Agent Access (labels may vary slightly by release)
+- share the **learner join code** (syllabus, LMS announcement, first-day slide), or
+- send **email invites**. Students who don't have an account can create one from the invite and land straight in your course.
 
-If you still see the student dashboard, confirm the admin changed the correct email account.
+Students enter the join code on the **I'm a student** screen after signing up. Point them at [Student getting started](/docs/student-getting-started). The checklist step ticks off once the first student joins.
 
-## Step 4: Receive faculty enrolment codes
+## Your free trial
 
-An administrator provisions the course and sections. Each section has:
+Self-serve workspaces get 30 days of full access. Overview shows how many days are left. When the trial ends, teaching pauses (your content stays) until billing is added from the **Workspace** page, or until you contact us.
 
-- **Faculty enrolment code**: for professors / TAs to join as teachers
-- **Learner enrolment code**: for students
-
-Keep faculty codes private.
-
-## Step 5: Join your sections
-
-1. Open **Faculty → Overview**
-2. Enter the **Faculty enrolment code** under **Add a section**
-3. Confirm the section under **My Sections**
-
-Repeat for every section you teach. From the section page you can copy the **learner** code for students.
-
-## Step 6: Materials, authoring, and release
-
-This is the core of SOL as a teaching layer:
-
-1. Open **Materials** for the course. Upload files or add allowed URLs. Wait until status is **Ready**.
-2. Open **Authoring**. Generate a draft outline from materials. Refine in chat.
-3. **Publish (inactive)** creates hidden lessons / quizzes / discussions for your sections.
-4. **Release** makes them visible to enrolled students.
-
-Details: [Course materials](/docs/professor-materials) and [Authoring from materials](/docs/professor-authoring).
-
-You can still compose quizzes by hand under **Assignments → New quiz** when you prefer.
-
-## Step 7: Enroll students
-
-Students do **not** get in-app email invites. Share the learner code out of band (syllabus, LMS announcement, slide).
-
-1. Copy the **Learner enrolment code** from the section page
-2. Tell students to sign in and enter that code on their dashboard
-3. Point them at [Student getting started](/docs/student-getting-started)
-
-Check the roster on the section page. If someone cannot join, confirm they used the **learner** code, not the faculty code.
-
-## Step 8: Teach day-to-day
+## Teach day to day
 
 | Where | Use it for |
 | --- | --- |
 | **Overview** | Snapshot of sections, recent work, Attention preview |
-| **My Sections** | Roster, codes, assigned work, gradebook |
+| **Courses / Sections** | Roster, codes, assigned work, gradebook |
 | **Materials / Authoring** | Keep the course grounded in your files |
-| **Assignments** | Quizzes, lessons, discussions, interactives (H5P-inspired or imported .h5p) |
+| **Assignments** | Quizzes, lessons, discussions, interactives |
 | **Attention** | Unsure or pending grades; regrade or resolve |
 | **Analytics** | Concept gaps and lesson completion |
-| **Attempt** pages | Inspect rubric matches, adjust scores |
 
-SOL drafts and scores. You stay the grader of record. See [Grading and Attention](/docs/professor-grading).
+SOL drafts and scores; you stay the grader of record. See [Grading and Attention](/docs/professor-grading).
 
 ## Optional: Agent Access
 
 Connect Claude, ChatGPT, Cursor, or similar via MCP under **Agent Access**. See [Agent Access](/docs/professor-agent-access).
 
-## Checklist
-
-- [ ] Signed up with school email
-- [ ] Role confirmed as **Professor**
-- [ ] Joined each section with a faculty code
-- [ ] Uploaded materials and waited for **Ready**
-- [ ] Authored and released at least one lesson or quiz
-- [ ] Shared learner enrolment code with students
-- [ ] Confirmed at least one student on the roster
-- [ ] Know where **Attention**, **Gradebook**, and **Analytics** live
-- [ ] (Optional) Set up Agent Access
-
 ## Troubleshooting
 
 | Symptom | What to try |
 | --- | --- |
-| Still on student dashboard | Sign out / in; confirm the correct account was promoted |
-| Invalid enrolment code | Use the **faculty** code to join; codes are case-sensitive as issued |
-| Students cannot find the course | They must use the **learner** code; there is no public catalog |
-| Materials stuck processing | Wait, then retry; check file type / size with your admin |
+| "Your free trial has ended" | Add billing from **Workspace**, or contact us |
+| Students see "This class isn't accepting new students" | Your workspace's teaching is paused; check the banner on Overview |
+| Invite link asks you to sign in | Use **Create an account** on that page with the invited email |
+| Invalid code | Students use the **learner** code; co-teachers use the **faculty** code |
+| Materials stuck processing | Wait, then retry; check the file type and size |
 | Empty Authoring outline | Confirm materials are **Ready** for that course |
-| Items stuck in Attention | Open Attention; regrade or resolve; escalate if systemic |
 
 ## Related guides
 

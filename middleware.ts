@@ -6,6 +6,7 @@ import {
   middlewareBodyLimitBytes,
   shouldEnforceSameOrigin,
 } from '@/lib/api/sameOrigin';
+import { loginUrlReturningTo, safeAppRedirectPath } from '@/lib/authRedirect';
 import { BASE_PATH, withBasePath } from '@/lib/basePath';
 import { CAL_BOOKING_URL } from '@/lib/marketing/calBooking';
 import { hasApiTokenHeader, isPublicPath } from '@/lib/routes';
@@ -234,6 +235,20 @@ export default clerkMiddleware(async (auth, req) => {
   // when VERCEL_ENV=production (see lib/loadTestAuth.ts).
   if (loadTest) return;
 
+  // Already signed in on /login or /signup: go where they were headed (or
+  // the dashboard router) instead of showing the auth form again.
+  if (appPath === '/login' || appPath === '/signup') {
+    const { userId } = await auth();
+    if (userId) {
+      const back = safeAppRedirectPath(
+        req.nextUrl.searchParams.get('redirect_url'),
+        req.nextUrl.origin,
+      );
+      return redirectWithinApp(back ?? '/dashboard', req);
+    }
+    return;
+  }
+
   // Public pages, public APIs and machine-called APIs (lib/routes.ts). MCP,
   // cron, webhooks and LTI authenticate inside their handlers.
   if (isPublicPath(appPath)) return;
@@ -248,7 +263,8 @@ export default clerkMiddleware(async (auth, req) => {
         { status: 401 },
       );
     }
-    return redirectWithinApp('/login', req);
+    // Come back to the page they asked for (invite links, deep links).
+    return redirectWithinApp(loginUrlReturningTo(appPath, req.nextUrl.search), req);
   }
 }, clerkSatelliteProviderProps());
 

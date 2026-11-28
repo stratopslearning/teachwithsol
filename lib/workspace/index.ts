@@ -75,6 +75,8 @@ export {
   requireWorkspaceTeaching,
   requireCourseTeaching,
   requireSectionTeaching,
+  FREE_TRIAL_DAYS,
+  getWorkspaceTrialStatus,
   grantWorkspaceCompAccess,
   revokeWorkspaceCompAccess,
   licenseHasOpenCompWindow,
