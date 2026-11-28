@@ -6,6 +6,11 @@
  * - teachwithsol (`NEXT_PUBLIC_BASE_PATH=` empty): root `/api/cron/…` + apex rewrites
  *
  * Run from prebuild so each Vercel project gets the right file from the same repo.
+ *
+ * NOTE: Vercel registers crons from the COMMITTED vercel.json, before prebuild
+ * runs. Commit the teachwithsol (root) output:
+ *   NEXT_PUBLIC_BASE_PATH= node scripts/write-vercel-json.mjs
+ * tests/unit/vercelCrons.test.ts fails if the committed file drifts.
  */
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -49,6 +54,11 @@ const rewrites = [
 /** Cron paths follow BASE_PATH (StratOps `/learning/…`, teachwithsol `/api/…`). */
 const cronPrefix = basePath; // '' or '/learning'
 const crons = [
+  // Job-queue sweep (lib/jobs/queue.ts): picks up anything Inngest missed.
+  {
+    path: `${cronPrefix}/api/cron/jobs`,
+    schedule: '*/10 * * * *',
+  },
   {
     path: `${cronPrefix}/api/cron/grade-pending`,
     schedule: '15 9 * * *',
