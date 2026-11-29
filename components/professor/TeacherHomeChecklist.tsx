@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowRight, Check, Circle } from '@/components/icons';
 
+import { SampleCourseButton } from '@/components/professor/SampleCourseButton';
 import { Button } from '@/components/ui/button';
 import { appPath } from '@/lib/basePath';
 import type { TeacherHomeChecklistStep } from '@/lib/professor/teacherHomeChecklist';
@@ -75,12 +76,15 @@ export function TeacherHomeChecklist({
               {isNext ? (
                 <div className="mt-2 pl-10">
                   <p className="text-xs text-ink-muted">{step.hint}</p>
-                  <Button asChild size="sm" className="mt-3">
-                    <Link href={appPath(step.href)}>
-                      {step.label}
-                      <ArrowRight className="h-4 w-4" aria-hidden />
-                    </Link>
-                  </Button>
+                  <div className="mt-3 flex flex-wrap items-start gap-2">
+                    <Button asChild size="sm">
+                      <Link href={appPath(step.href)}>
+                        {step.label}
+                        <ArrowRight className="h-4 w-4" aria-hidden />
+                      </Link>
+                    </Button>
+                    {step.id === 'course' ? <SampleCourseButton /> : null}
+                  </div>
                 </div>
               ) : null}
             </li>
