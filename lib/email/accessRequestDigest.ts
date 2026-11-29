@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 
-import { db } from '@/app/db';
-import { emailNotifications, workspaces } from '@/app/db/schema';
+import { emailNotifications } from '@/app/db/schema';
+import { fetchAdminWorkspaceDirectory } from '@/lib/admin/platformReads';
 import { withTenant } from '@/lib/db/tenantContext';
 import { listWorkspaceOwnerAdminEmails } from '@/lib/email/owners';
 import { sendTransactionalEmail } from '@/lib/email/send';
@@ -23,10 +23,9 @@ export async function runAccessRequestDigests(): Promise<{
   emailsSent: number;
   skipped: number;
 }> {
-  const all = await db.query.workspaces.findMany({
-    columns: { id: true, name: true },
-    limit: 5000,
-  });
+  // FORCE RLS hides every workspace from a plain query with no tenant set,
+  // so this used to find nothing. The directory definer lists them all.
+  const all = (await fetchAdminWorkspaceDirectory()).map((w) => ({ id: w.id, name: w.name }));
 
   let emailsSent = 0;
   let skipped = 0;

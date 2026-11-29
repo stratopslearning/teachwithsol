@@ -79,6 +79,11 @@ const crons = [
     path: `${cronPrefix}/api/cron/access-request-digest`,
     schedule: '0 10 * * *',
   },
+  // Day-3 onboarding follow-up (lib/email/onboarding.ts). 15:00 UTC = morning in the US.
+  {
+    path: `${cronPrefix}/api/cron/onboarding-nudges`,
+    schedule: '0 15 * * *',
+  },
 ];
 
 const config = {

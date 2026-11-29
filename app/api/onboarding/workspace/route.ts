@@ -5,6 +5,7 @@ import { readJsonBody } from '@/lib/api/readJsonBody';
 import { extractRequestMeta, logAudit } from '@/lib/audit';
 import { getOrCreateUser } from '@/lib/getOrCreateUser';
 import { listBoundWorkspaceIds } from '@/lib/authz/gates';
+import { sendWelcomeTeacherEmail } from '@/lib/email/onboarding';
 import {
   ACTIVE_WORKSPACE_COOKIE,
   FREE_TRIAL_DAYS,
@@ -93,6 +94,14 @@ export async function POST(req: NextRequest) {
     ip: meta.ip,
     userAgent: meta.userAgent,
   });
+
+  if (created) {
+    await sendWelcomeTeacherEmail({
+      email: user.email,
+      firstName: user.firstName,
+      trialEndsAt,
+    });
+  }
 
   const res = NextResponse.json({
     success: true,
