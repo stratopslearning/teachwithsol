@@ -245,6 +245,115 @@ ${ctaButton(opts.teamUrl, 'Review requests')}`,
   return { subject, text, html };
 }
 
+function paragraphs(lines: string[]): string {
+  return lines
+    .map(
+      (l) =>
+        `<p style="margin:0 0 12px;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#374151">${escapeHtml(l)}</p>`,
+    )
+    .join('\n');
+}
+
+function numberedSteps(steps: string[]): string {
+  const items = steps
+    .map(
+      (s) =>
+        `<li style="margin:0 0 6px;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#374151">${escapeHtml(s)}</li>`,
+    )
+    .join('');
+  return `<ol style="margin:0 0 8px;padding-left:20px">${items}</ol>`;
+}
+
+/** Sent once, when a professor creates their workspace in onboarding. */
+export function welcomeTeacherEmail(opts: {
+  firstName?: string | null;
+  trialEndsAt?: Date | null;
+  dashboardUrl: string;
+}) {
+  const hi = opts.firstName?.trim() ? `Hi ${opts.firstName.trim()},` : 'Hi,';
+  const trial = opts.trialEndsAt
+    ? `Your workspace is free until ${opts.trialEndsAt.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}. No card needed.`
+    : null;
+  const steps = [
+    'Create your course (a title is enough).',
+    'Add your materials: slides, readings or notes.',
+    'Ask SOL in Authoring for your first quiz, e.g. "a 10-question quiz on week 1". Review it, then publish.',
+    'Invite your students with the join code or email invites.',
+  ];
+  const subject = 'Your SOL workspace is ready';
+  const text = [
+    hi,
+    '',
+    'Your teaching workspace on SOL is ready. Four steps to your first class:',
+    ...steps.map((s, i) => `${i + 1}. ${s}`),
+    '',
+    ...(trial ? [trial, ''] : []),
+    `Start here: ${opts.dashboardUrl}`,
+    '',
+    'Reply to this email if you get stuck. A person reads it.',
+  ].join('\n');
+  const html = wrapHtml({
+    preheader: 'Four steps to your first class',
+    eyebrow: 'Welcome to SOL',
+    title: 'Your workspace is ready',
+    bodyHtml: `${paragraphs([hi, 'Four steps to your first class:'])}
+${numberedSteps(steps)}
+${trial ? paragraphs([trial]) : ''}
+${ctaButton(opts.dashboardUrl, 'Open SOL')}
+${paragraphs(['Reply to this email if you get stuck. A person reads it.'])}`,
+  });
+  return { subject, text, html };
+}
+
+/** Day-3 follow-up for someone who signed up but never picked a path. */
+export function finishSetupEmail(opts: { firstName?: string | null; onboardingUrl: string }) {
+  const hi = opts.firstName?.trim() ? `Hi ${opts.firstName.trim()},` : 'Hi,';
+  const lines = [
+    hi,
+    'You created a SOL account a few days ago but haven’t finished setting up.',
+    'Teaching? It takes a minute to create your workspace, and the first 30 days are free.',
+    'A student? Ask your instructor for the join code and enter it here.',
+  ];
+  const subject = 'Finish setting up SOL';
+  const text = [...lines, '', `Pick up where you left off: ${opts.onboardingUrl}`].join('\n\n');
+  const html = wrapHtml({
+    preheader: 'One step left',
+    eyebrow: 'SOL',
+    title: 'Finish setting up',
+    bodyHtml: `${paragraphs(lines)}
+${ctaButton(opts.onboardingUrl, 'Continue setup')}`,
+  });
+  return { subject, text, html };
+}
+
+/** Day-3 follow-up for a professor who hasn't finished the getting-started steps. */
+export function nextTeachingStepEmail(opts: {
+  firstName?: string | null;
+  stepLabel: string;
+  stepHint: string;
+  stepUrl: string;
+  doneCount: number;
+  totalCount: number;
+}) {
+  const hi = opts.firstName?.trim() ? `Hi ${opts.firstName.trim()},` : 'Hi,';
+  const lines = [
+    hi,
+    `You're ${opts.doneCount} of ${opts.totalCount} steps into your first class on SOL. Next up: ${opts.stepLabel.toLowerCase()}.`,
+    opts.stepHint,
+  ];
+  const subject = `Next step on SOL: ${opts.stepLabel.toLowerCase()}`;
+  const text = [...lines, '', `${opts.stepLabel}: ${opts.stepUrl}`, '', 'Reply if you get stuck. A person reads it.'].join('\n\n');
+  const html = wrapHtml({
+    preheader: `Next: ${opts.stepLabel}`,
+    eyebrow: 'Getting started',
+    title: opts.stepLabel,
+    bodyHtml: `${paragraphs(lines)}
+${ctaButton(opts.stepUrl, opts.stepLabel)}
+${paragraphs(['Reply if you get stuck. A person reads it.'])}`,
+  });
+  return { subject, text, html };
+}
+
 /** Always absolute (email clients can't resolve relative links), on the app host. */
 export function workspaceTeamUrl(): string {
   return absoluteUrl('/dashboard/workspace');
