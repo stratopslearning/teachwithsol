@@ -7,7 +7,6 @@ import { useState } from 'react';
 import {
   BookOpen,
   Building2,
-  ExternalLink,
   GraduationCap,
   Sparkles,
 } from '@/components/icons';
@@ -230,18 +229,10 @@ export function OnboardingClient({
             </Button>
           </div>
 
-          <div className="rounded-xl border border-rule bg-surface px-4 py-4">
-            <p className="text-sm font-medium text-ink">Explore a sample course</p>
-            <p className="mt-1 text-xs text-ink-muted">
-              See how materials, assignments, and the student view fit together.
-            </p>
-            <Button asChild variant="outline" size="sm" className="mt-3">
-              <Link href={appPath('/docs/about-sol')} target="_blank">
-                Open sample walkthrough
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-              </Link>
-            </Button>
-          </div>
+          <p className="text-xs text-ink-muted">
+            Want to look around first? Your Overview has a one-click sample course
+            with a reading and a quiz.
+          </p>
         </div>
       ) : null}
 

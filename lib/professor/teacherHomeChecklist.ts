@@ -10,6 +10,7 @@ import {
   studentSections,
 } from '@/app/db/schema';
 import { activeOnly } from '@/lib/db/filters';
+import { SAMPLE_COURSE_TITLE } from '@/lib/onboarding/sampleCourseTitle';
 
 export type TeacherHomeChecklistStepId = 'course' | 'materials' | 'quiz' | 'students';
 
@@ -72,11 +73,14 @@ export async function getTeacherHomeChecklistSteps(
 ): Promise<TeacherHomeChecklistStep[]> {
   // FORCE RLS: everything here belongs to one workspace, so read under it.
   const progress = await withTenant(workspaceId, null, async (tx): Promise<TeacherHomeProgress> => {
-    const courseRows = await tx.query.courses.findMany({
+    const allCourses = await tx.query.courses.findMany({
       where: and(eq(courses.workspaceId, workspaceId), activeOnly(courses.deletedAt)),
-      columns: { id: true, createdAt: true },
+      columns: { id: true, createdAt: true, title: true },
     });
-    courseRows.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    // The sample course is for exploring; it doesn't count as "your course".
+    const courseRows = allCourses
+      .filter((c) => c.title !== SAMPLE_COURSE_TITLE)
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
     const courseIds = courseRows.map((c) => c.id);
     const empty = { firstCourseId: null, hasMaterials: false, hasAssignedQuiz: false, hasStudent: false };
     if (courseIds.length === 0) return empty;
