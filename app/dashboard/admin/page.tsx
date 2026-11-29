@@ -115,6 +115,9 @@ export default async function AdminDashboardPage() {
 
       <AdminSection eyebrow="Quick actions" title="What needs doing">
         <div className="flex flex-wrap gap-3">
+          <Button asChild variant="outline">
+            <Link href={appPath('/dashboard/admin/onboarding')}>Onboarding funnel</Link>
+          </Button>
           <Button asChild>
             <Link href={appPath('/dashboard/admin/workspaces')}>
               Provision workspace
