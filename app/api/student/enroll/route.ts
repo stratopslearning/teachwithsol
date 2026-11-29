@@ -155,14 +155,23 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    try {
-      const { requireWorkspaceTeaching } = await import(
+    {
+      // The instructor's billing state is theirs to fix; tell the student
+      // what to do instead of showing them a billing message.
+      const { assertWorkspaceAllowsTeaching } = await import(
         '@/lib/workspace/entitlement'
       );
-      await requireWorkspaceTeaching(tenantId);
-    } catch (error) {
-      const { apiErrorResponse } = await import('@/lib/api/errors');
-      return apiErrorResponse(error);
+      const entitlement = await assertWorkspaceAllowsTeaching(tenantId);
+      if (!entitlement.ok) {
+        return NextResponse.json(
+          {
+            error:
+              "This class isn't accepting new students right now. Let your instructor know.",
+            code: 'section_unavailable',
+          },
+          { status: 403 },
+        );
+      }
     }
 
     const workspaceId = await getCourseWorkspaceId(section.courseId);

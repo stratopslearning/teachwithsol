@@ -25,6 +25,12 @@ export function paymentsEnabled(): boolean {
   return process.env.NEXT_PUBLIC_PAYMENTS_ENABLED === "true";
 }
 
+/** Stripe checkout for Creator/Business workspaces (teaching subscriptions). */
+export function workspaceBillingEnabled(): boolean {
+  if (process.env.NEXT_PUBLIC_WORKSPACE_BILLING_ENABLED === "true") return true;
+  return paymentsEnabled();
+}
+
 /**
  * Canvas-like course LMS shell (Home, Modules, … Settings).
  * Default ON; set NEXT_PUBLIC_COURSE_LMS_SHELL=false to keep legacy hub tabs.

@@ -44,22 +44,25 @@ export default function ProfessorEnrollForm({
   };
 
   return (
-    <section className="h-full rounded-xl border border-rule bg-surface paper-shadow p-5 sm:p-6">
+    <section className="rounded-xl border border-rule bg-surface paper-shadow p-5 sm:p-6">
       <header>
         <span className="eyebrow text-ink-faint">Join</span>
         <h2
           className="font-display text-lg text-ink mt-1"
           style={{ fontVariationSettings: '"opsz" 36' }}
         >
-          Add a section
+          Co-teaching a section?
         </h2>
+        <p className="mt-1 text-xs text-ink-muted">
+          Enter the faculty code a colleague shared to join their section.
+        </p>
       </header>
       <form
         onSubmit={handleSubmit}
         className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end"
       >
         <div className="flex-1 flex flex-col gap-2">
-          <Label htmlFor="prof-code">Faculty enrolment code</Label>
+          <Label htmlFor="prof-code">Faculty code</Label>
           <Input
             id="prof-code"
             placeholder="e.g. PROF-XXXX"

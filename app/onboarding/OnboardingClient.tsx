@@ -21,11 +21,13 @@ import { FOUNDERS_EMAIL } from '@/lib/marketing/legal';
 type Path = 'teach' | 'student' | 'department';
 
 const CHECKLIST_PREVIEW = [
+  'Create your course',
   'Add course materials',
-  'Approve your outline',
-  'Publish an assignment',
-  'Share the learner join code',
+  'Let SOL draft your first quiz',
+  'Invite your students',
 ];
+
+const FREE_TRIAL_LINE = 'Free for 30 days. No card needed.';
 
 export function OnboardingClient({
   userEmail,
@@ -57,6 +59,11 @@ export function OnboardingClient({
         }),
       });
       const data = await res.json().catch(() => ({}));
+      if (res.status === 409 && data.code === 'already_onboarded') {
+        router.push(appPath('/dashboard'));
+        router.refresh();
+        return;
+      }
       if (!res.ok) {
         setError(data.error || 'Could not set up workspace');
         return;
@@ -113,10 +120,10 @@ export function OnboardingClient({
 
       {showSchoolEmailBanner ? (
         <p className="rounded-md border border-rule bg-surface-sunken/60 px-3 py-2 text-sm text-ink-muted">
-          Your department isn&apos;t on SOL yet. You can still teach in a personal
-          workspace — or{' '}
+          Teaching with colleagues? Start in your own workspace now; your
+          department can join later.{' '}
           <Link href={bookCallHref} className="text-brand hover:underline">
-            invite a colleague
+            Talk to us about a department setup
           </Link>
           .
         </p>
@@ -161,7 +168,7 @@ export function OnboardingClient({
                   I&apos;m a student
                 </span>
                 <span className="mt-0.5 block text-xs text-ink-muted">
-                  Enter the section code or link from your instructor.
+                  Enter the join code from your instructor.
                 </span>
               </span>
             </button>
@@ -180,7 +187,7 @@ export function OnboardingClient({
                   My department is exploring SOL
                 </span>
                 <span className="mt-0.5 block text-xs text-ink-muted">
-                  Short setup plus a workspace to try while we connect.
+                  A shared workspace for your program, free for 30 days.
                 </span>
               </span>
             </button>
@@ -204,6 +211,7 @@ export function OnboardingClient({
               Upload last term&apos;s materials, paste a syllabus, or start from a
               topic — then approve an outline and publish your first assignment.
             </p>
+            <p className="mt-2 text-xs font-medium text-brand">{FREE_TRIAL_LINE}</p>
             <ul className="mt-4 flex flex-col gap-1.5 text-xs text-ink-muted">
               {CHECKLIST_PREVIEW.map((item) => (
                 <li key={item} className="flex items-center gap-2">
@@ -247,10 +255,10 @@ export function OnboardingClient({
             ← All paths
           </button>
           <form onSubmit={enrollStudent} className="grid gap-3">
-            <Label htmlFor="student-code">Section code or link token</Label>
+            <Label htmlFor="student-code">Join code</Label>
             <Input
               id="student-code"
-              placeholder="e.g. ABC123 or paste from your instructor"
+              placeholder="e.g. ABC123"
               value={studentCode}
               onChange={(e) => setStudentCode(e.target.value)}
               disabled={enrollBusy}
@@ -290,8 +298,8 @@ export function OnboardingClient({
             />
           </div>
           <p className="text-xs text-ink-muted">
-            We&apos;ll also provision a personal workspace so you can try SOL while
-            your program is set up.
+            {FREE_TRIAL_LINE} Invite colleagues from the workspace page once
+            it&apos;s set up.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button

@@ -11,6 +11,7 @@ import {
 } from '@/components/icons';
 
 import { TeacherHomeChecklist } from '@/components/professor/TeacherHomeChecklist';
+import { TeachingPaywallBanner } from '@/components/workspace/TeachingPaywallBanner';
 import ExportResultsWrapper from '@/components/ExportResultsWrapper';
 import ProfessorEnrollForm from '@/components/ProfessorEnrollForm';
 import { AppShell } from '@/components/layout/AppShell';
@@ -27,8 +28,10 @@ import { partitionEnrollmentsByConclusion } from '@/lib/sections/availability';
 import { getTeacherHomeChecklistSteps } from '@/lib/professor/teacherHomeChecklist';
 import {
   getActiveWorkspaceId,
+  getWorkspaceTrialStatus,
   listActiveMembershipsForUser,
 } from '@/lib/workspace';
+import { assertWorkspaceAllowsTeaching } from '@/lib/workspace/entitlement';
 import { PassFailBadge } from '@/components/status/badges';
 
 export default async function ProfessorDashboard() {
@@ -119,9 +122,14 @@ export default async function ProfessorDashboard() {
     facultyMemberships.find((m) => m.workspaceId === activeWorkspaceId) ??
     facultyMemberships[0];
   const activeWorkspace = activeMembership?.workspace;
-  const checklistSteps = activeWorkspace
-    ? await getTeacherHomeChecklistSteps(activeWorkspace.id)
-    : [];
+  const [checklistSteps, trial, entitlement] = activeWorkspace
+    ? await Promise.all([
+        getTeacherHomeChecklistSteps(activeWorkspace.id),
+        getWorkspaceTrialStatus(activeWorkspace.id),
+        assertWorkspaceAllowsTeaching(activeWorkspace.id),
+      ])
+    : [[], null, null];
+  const checklistOpen = checklistSteps.some((s) => !s.done);
 
   const shortcuts = [
     {
@@ -162,7 +170,11 @@ export default async function ProfessorDashboard() {
             <span className="text-ink-muted font-normal">’s desk</span>
           </>
         }
-        description="Use Knowledge, Authoring, and Assignments from the sidebar. Open a course for sections, analytics, and insights. Attention and results stay global."
+        description={
+          checklistOpen
+            ? 'Four steps to your first class: course, materials, a quiz SOL drafts for you, and your students.'
+            : 'Use Knowledge, Authoring, and Assignments from the sidebar. Open a course for sections, analytics, and insights. Attention and results stay global.'
+        }
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild>
@@ -186,12 +198,28 @@ export default async function ProfessorDashboard() {
         }
       />
 
+      {activeWorkspace && entitlement && !entitlement.ok ? (
+        <div className="mt-6">
+          <TeachingPaywallBanner
+            workspaceId={activeWorkspace.id}
+            reason={entitlement.reason}
+            showCheckout={entitlement.code === 'billing_required'}
+          />
+        </div>
+      ) : trial ? (
+        <p className="mt-6 rounded-md border border-rule bg-surface-sunken/60 px-3 py-2 text-sm text-ink-muted">
+          Free trial: {trial.daysLeft} {trial.daysLeft === 1 ? 'day' : 'days'} left
+          (until {trial.endsAt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}).{' '}
+          <Link href={appPath('/dashboard/workspace')} className="text-brand hover:underline">
+            Billing and workspace
+          </Link>
+        </p>
+      ) : null}
+
       <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-stretch">
         <div className="flex flex-col gap-6">
+          {checklistOpen ? <TeacherHomeChecklist steps={checklistSteps} /> : null}
           <ProfessorEnrollForm />
-          {checklistSteps.length > 0 ? (
-            <TeacherHomeChecklist steps={checklistSteps} />
-          ) : null}
         </div>
         <div className="rounded-xl border border-rule bg-surface-sunken/50 px-5 py-5 sm:px-6">
           <p className="eyebrow">Shortcuts</p>
@@ -434,7 +462,15 @@ export default async function ProfessorDashboard() {
             </ul>
           ) : (
             <p className="text-sm text-ink-muted px-1">
-              No active sections yet. Join one with an enrollment code above.
+              No sections yet.{' '}
+              <Link
+                href={appPath('/dashboard/professor/courses')}
+                className="text-brand hover:underline"
+              >
+                Create a course
+              </Link>{' '}
+              and SOL adds its first section, or join a colleague&apos;s with a
+              faculty code.
             </p>
           )}
         </div>

@@ -97,6 +97,9 @@ export type TeachingEntitlement =
   | { ok: true }
   | { ok: false; reason: string; code: 'billing_required' | 'license_inactive' };
 
+/** Free trial every self-serve workspace starts with (see /api/onboarding/workspace). */
+export const FREE_TRIAL_DAYS = 30;
+
 /** @deprecated Alias — prefer TeachingEntitlement / assertWorkspaceAllowsTeaching. */
 export type CourseCreateEntitlement = TeachingEntitlement;
 
@@ -116,7 +119,7 @@ export function licenseHasOpenCompWindow(license: {
   return license.status === 'trialing' && license.periodEnd == null;
 }
 
-type EntitlementSnapshot = {
+export type EntitlementSnapshot = {
   workspace_exists: boolean;
   workspace_status: string | null;
   workspace_type: string | null;
@@ -147,7 +150,7 @@ async function loadCourseEntitlementSnapshot(
   return rows[0] ?? null;
 }
 
-function evaluateTeachingEntitlement(
+export function evaluateTeachingEntitlement(
   snap: EntitlementSnapshot,
 ): TeachingEntitlement {
   if (!snap.workspace_exists) {
@@ -213,6 +216,19 @@ function evaluateTeachingEntitlement(
   }
 
   if (license.periodEnd && license.periodEnd.getTime() < Date.now()) {
+    if (license.status === 'trialing' && !license.stripeSubscriptionId) {
+      return license.billingProvider === 'stripe'
+        ? {
+            ok: false,
+            reason: 'Your free trial has ended. Add billing to keep teaching.',
+            code: 'billing_required',
+          }
+        : {
+            ok: false,
+            reason: 'Your free trial has ended. Contact SOL to keep teaching.',
+            code: 'license_inactive',
+          };
+    }
     if (license.billingProvider === 'stripe' && !license.stripeSubscriptionId) {
       return {
         ok: false,
@@ -271,6 +287,21 @@ export async function assertWorkspaceAllowsTeaching(
     return { ok: false, reason: 'Workspace not found', code: 'license_inactive' };
   }
   return evaluateTeachingEntitlement(snap);
+}
+
+/** Days left on a free trial (unpaid, trialing, finite end), else null. */
+export async function getWorkspaceTrialStatus(
+  workspaceId: string,
+): Promise<{ daysLeft: number; endsAt: Date } | null> {
+  const snap = await loadCourseEntitlementSnapshot(workspaceId);
+  if (!snap || snap.license_status !== 'trialing' || snap.stripe_subscription_id) {
+    return null;
+  }
+  if (!snap.period_end) return null;
+  const endsAt = snap.period_end instanceof Date ? snap.period_end : new Date(snap.period_end);
+  const ms = endsAt.getTime() - Date.now();
+  if (ms <= 0) return null;
+  return { daysLeft: Math.ceil(ms / 86_400_000), endsAt };
 }
 
 /** Same rules as teaching — kept for call sites that create courses/sections. */

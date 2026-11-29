@@ -98,7 +98,7 @@ export default async function StudentDashboard() {
       <PageHeader
         title={
           <>
-            Welcome back,{' '}
+            {totalAttempts > 0 ? 'Welcome back' : 'Welcome'},{' '}
             <em
               className="text-brand"
               style={{ fontVariationSettings: '"opsz" 96, "WONK" 1' }}
@@ -107,7 +107,11 @@ export default async function StudentDashboard() {
             </em>
           </>
         }
-        description="Your sections, open work, and recent progress in one place."
+        description={
+          totalQuizzes > 0 && totalAttempts === 0
+            ? 'Your first assignment is ready. Open it from Assignments when you’re set.'
+            : 'Your sections, open work, and recent progress in one place.'
+        }
       />
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-stretch">

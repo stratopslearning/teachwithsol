@@ -15,6 +15,7 @@ import {
 } from '@/lib/stripe';
 import { userCanManageWorkspaceBilling } from '@/lib/workspace/entitlement';
 import { licensePlanForWorkspaceType } from '@/app/db/enums';
+import { workspaceBillingEnabled } from '@/lib/featureFlags';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,11 +23,6 @@ export const dynamic = 'force-dynamic';
 const bodySchema = z.object({
   workspaceId: z.string().uuid(),
 });
-
-function workspaceBillingEnabled(): boolean {
-  if (process.env.NEXT_PUBLIC_WORKSPACE_BILLING_ENABLED === 'true') return true;
-  return process.env.NEXT_PUBLIC_PAYMENTS_ENABLED === 'true';
-}
 
 /**
  * Stripe Checkout (subscription) for Creator / Business workspaces.

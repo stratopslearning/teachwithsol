@@ -35,6 +35,9 @@ export default async function StaffClaimPage({
   const loginHref = appPath(
     `/login?redirect_url=${encodeURIComponent(withBasePath(claimPath))}`,
   );
+  const signupHref = appPath(
+    `/signup?redirect_url=${encodeURIComponent(withBasePath(claimPath))}`,
+  );
   const dashboardHref = appPath('/dashboard');
 
   if (!token) {
@@ -123,7 +126,7 @@ export default async function StaffClaimPage({
           Join as {roleLabel(peek.role).toLowerCase()}
         </h1>
         <p className="mt-3 text-sm text-ink-muted">
-          Sign in with the email you were invited with to join this section.
+          Sign in, or create an account, with the email this invite was sent to.
           You will go straight to the course — no extra setup.
         </p>
         <div className="mt-8 space-y-4">
@@ -136,9 +139,14 @@ export default async function StaffClaimPage({
           {disabledReason ? (
             <p className="text-sm text-destructive">{disabledReason}</p>
           ) : (
-            <Button asChild>
-              <Link href={loginHref}>Sign in to claim</Link>
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild>
+                <Link href={signupHref}>Create an account</Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link href={loginHref}>I already have an account</Link>
+              </Button>
+            </div>
           )}
         </div>
       </main>

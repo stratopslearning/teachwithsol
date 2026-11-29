@@ -4,6 +4,8 @@ import { apiFetch } from '@/lib/api/client';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { workspaceBillingEnabled } from '@/lib/featureFlags';
+import { FOUNDERS_EMAIL } from '@/lib/marketing/legal';
 
 export function WorkspaceBillingButton({ workspaceId }: { workspaceId: string }) {
   const [busy, setBusy] = useState(false);
@@ -29,6 +31,17 @@ export function WorkspaceBillingButton({ workspaceId }: { workspaceId: string })
     } finally {
       setBusy(false);
     }
+  }
+
+  // Online checkout is off: point people at a human instead of a dead button.
+  if (!workspaceBillingEnabled()) {
+    return (
+      <Button asChild>
+        <a href={`mailto:${FOUNDERS_EMAIL}?subject=${encodeURIComponent('Keep teaching on SOL')}`}>
+          Contact SOL to keep teaching
+        </a>
+      </Button>
+    );
   }
 
   return (
