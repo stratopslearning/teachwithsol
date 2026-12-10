@@ -1,6 +1,7 @@
 import { ApiError } from '@/lib/api/errors';
 import {
   listChapterSectionProgressDefiner,
+  setChapterCheckDrawDefiner,
   upsertChapterSectionProgressDefiner,
   upsertLessonProgressDefiner,
 } from '@/lib/db/studentReadDefiners';
@@ -11,14 +12,78 @@ import {
 } from '@/lib/db/lmsDefiners';
 import { assertStudentCanAccessLesson } from '@/lib/learning/access';
 import {
-  CHAPTER_QUESTIONS_PER_ATTEMPT,
+  attemptPassed,
+  chapterCheckSettings,
+  drawAdaptiveQuestions,
   isInteractiveChapterBody,
+  questionKey,
+  updateQuestionStats,
 } from '@/lib/lms/interactiveChapter';
 
+/** A drawn question as the student sees it — no answer or explanation. */
+export type DrawnCheckQuestion = { question: string; options: string[] };
+
+async function loadChapterSection(studentId: string, lessonId: string, sectionId: string) {
+  const lesson = await assertStudentCanAccessLesson(studentId, lessonId);
+  if (!isInteractiveChapterBody(lesson.chapter)) {
+    throw ApiError.badRequest('This lesson is not an interactive chapter');
+  }
+  const section = lesson.chapter.sections.find((s) => s.id === sectionId);
+  if (!section) throw ApiError.notFound('Section not found');
+  const progress = (await listChapterSectionProgressDefiner(lessonId, studentId)).find(
+    (p) => p.sectionId === sectionId,
+  );
+  return { lesson, chapter: lesson.chapter, section, progress };
+}
+
 /**
- * Grade a practice section check. Answers are keyed by question text → selected option.
- * Practice only — no gradebook write. Completes the lesson + module item when all
- * sections have a passing check.
+ * The questions for the student's current attempt. An ungraded draw is
+ * returned again (reloading doesn't reroll); otherwise a new adaptive draw is
+ * made from the student's history and recorded.
+ */
+export async function drawChapterSectionCheck(opts: {
+  studentId: string;
+  lessonId: string;
+  sectionId: string;
+}): Promise<{ questions: DrawnCheckQuestion[]; questionsPerAttempt: number; passPercent: number }> {
+  const { chapter, section, progress } = await loadChapterSection(
+    opts.studentId,
+    opts.lessonId,
+    opts.sectionId,
+  );
+  const settings = chapterCheckSettings(chapter);
+  const bankByKey = new Map(section.checkBank.map((q) => [questionKey(q), q]));
+  const want = Math.min(settings.questionsPerAttempt, section.checkBank.length);
+
+  const pending = progress?.currentDraw ?? null;
+  let drawn =
+    pending && pending.length === want && pending.every((k) => bankByKey.has(k))
+      ? pending.map((k) => bankByKey.get(k)!)
+      : null;
+  if (!drawn) {
+    drawn = drawAdaptiveQuestions(
+      section.checkBank,
+      want,
+      progress?.questionStats ?? {},
+      progress?.previousDraw ?? [],
+    );
+    await setChapterCheckDrawDefiner({
+      lessonId: opts.lessonId,
+      studentId: opts.studentId,
+      sectionId: opts.sectionId,
+      draw: drawn.map(questionKey),
+    });
+  }
+  return {
+    questions: drawn.map((q) => ({ question: q.question, options: q.options })),
+    ...settings,
+  };
+}
+
+/**
+ * Grade a practice section check against the student's current draw. Answers
+ * are keyed by question text → selected option. Practice only — no gradebook
+ * write. Completes the lesson + module item when all sections have passed.
  */
 export async function submitChapterSectionCheck(opts: {
   studentId: string;
@@ -28,59 +93,63 @@ export async function submitChapterSectionCheck(opts: {
   answers: Record<string, string>;
   moduleItemId?: string | null;
 }) {
-  const lesson = await assertStudentCanAccessLesson(
+  const { lesson, chapter, section, progress: before } = await loadChapterSection(
     opts.studentId,
     opts.lessonId,
+    opts.sectionId,
   );
-  if (!isInteractiveChapterBody(lesson.chapter)) {
-    throw ApiError.badRequest('This lesson is not an interactive chapter');
+  const settings = chapterCheckSettings(chapter);
+
+  const draw = before?.currentDraw ?? null;
+  if (!draw || draw.length === 0) {
+    throw ApiError.conflict('This check has no open attempt — reload the page to get questions.');
   }
-
-  const section = lesson.chapter.sections.find((s) => s.id === opts.sectionId);
-  if (!section) throw ApiError.notFound('Section not found');
-
-  const answerEntries = Object.entries(opts.answers).filter(
-    ([, v]) => typeof v === 'string' && v.trim().length > 0,
+  const answers = new Map(
+    Object.entries(opts.answers)
+      .filter(([, v]) => typeof v === 'string' && v.trim().length > 0)
+      .map(([k, v]) => [k.trim().toLowerCase(), v]),
   );
-  if (answerEntries.length < Math.min(CHAPTER_QUESTIONS_PER_ATTEMPT, section.checkBank.length)) {
+  if (draw.some((k) => !answers.has(k)) || answers.size !== draw.length) {
     throw ApiError.badRequest(
-      `Answer ${CHAPTER_QUESTIONS_PER_ATTEMPT} questions to check your understanding`,
+      `Answer all ${draw.length} questions in this attempt (reload if the questions changed).`,
     );
   }
 
-  const bankByQ = new Map(
-    section.checkBank.map((q) => [q.question.trim().toLowerCase(), q]),
-  );
-
+  const bankByKey = new Map(section.checkBank.map((q) => [questionKey(q), q]));
   const results: Array<{
     question: string;
     correct: boolean;
     correctAnswer: string;
     explanation?: string;
   }> = [];
-
-  for (const [question, selected] of answerEntries) {
-    const match = bankByQ.get(question.trim().toLowerCase());
+  for (const key of draw) {
+    const match = bankByKey.get(key);
     if (!match) {
-      throw ApiError.badRequest('One or more questions are not in this section');
+      throw ApiError.conflict('This check was edited — reload the page to get new questions.');
     }
-    const correct =
-      selected.trim().toLowerCase() === match.correctAnswer.trim().toLowerCase();
+    const selected = answers.get(key)!;
     results.push({
       question: match.question,
-      correct,
+      correct: selected.trim().toLowerCase() === match.correctAnswer.trim().toLowerCase(),
       correctAnswer: match.correctAnswer,
       explanation: match.explanation,
     });
   }
 
-  const passed = results.length > 0 && results.every((r) => r.correct);
+  const correctCount = results.filter((r) => r.correct).length;
+  const passed = attemptPassed(correctCount, results.length, settings.passPercent);
+  const questionStats = updateQuestionStats(
+    before?.questionStats ?? {},
+    results.map((r, i) => ({ key: draw[i], correct: r.correct })),
+    (before?.attempts ?? 0) + 1,
+  );
 
   const progress = await upsertChapterSectionProgressDefiner({
     lessonId: opts.lessonId,
     studentId: opts.studentId,
     sectionId: opts.sectionId,
     passed,
+    questionStats,
   });
 
   const allProgress = await listChapterSectionProgressDefiner(
@@ -92,7 +161,7 @@ export async function submitChapterSectionCheck(opts: {
   );
   if (passed) passedIds.add(opts.sectionId);
 
-  const allSectionsDone = lesson.chapter.sections.every((s) =>
+  const allSectionsDone = chapter.sections.every((s) =>
     passedIds.has(s.id),
   );
 
@@ -130,10 +199,17 @@ export async function submitChapterSectionCheck(opts: {
 
   return {
     passed,
+    correctCount,
+    total: results.length,
+    passPercent: settings.passPercent,
     results,
-    progress,
+    progress: {
+      sectionId: progress.sectionId,
+      attempts: progress.attempts,
+      passed: progress.passed,
+    },
     sectionsPassed: passedIds.size,
-    sectionsTotal: lesson.chapter.sections.length,
+    sectionsTotal: chapter.sections.length,
     chapterComplete: allSectionsDone,
   };
 }

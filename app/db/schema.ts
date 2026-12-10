@@ -1845,6 +1845,15 @@ export const interactiveChapterProgress = pgTable(
     sectionId: text('section_id').notNull(),
     attempts: integer('attempts').notNull().default(0),
     passed: boolean('passed').notNull().default(false),
+    /** questionKey → { seen, correct, lastCorrect, lastAttempt } */
+    questionStats: jsonb('question_stats')
+      .$type<Record<string, { seen: number; correct: number; lastCorrect: boolean; lastAttempt: number }>>()
+      .notNull()
+      .default({}),
+    /** Question keys of the ungraded draw the student is answering. */
+    currentDraw: jsonb('current_draw').$type<string[] | null>(),
+    /** Question keys of the last graded draw (avoid repeating it). */
+    previousDraw: jsonb('previous_draw').$type<string[] | null>(),
     lastSubmittedAt: ts('last_submitted_at'),
     createdAt: ts('created_at').defaultNow().notNull(),
     updatedAt: ts('updated_at').defaultNow().notNull(),
@@ -2212,14 +2221,39 @@ export type InteractiveChapterCheckQuestion = {
   options: string[];
   correctAnswer: string;
   explanation?: string;
+  /** Optional concept label; adaptive draws spread questions across concepts. */
+  concept?: string;
 };
 
 export type InteractiveChapterSection = {
   id: string;
   title: string;
+  /** Markdown; figures are `![alt](url "caption")`. */
   markdown: string;
   subsections?: Array<{ id: string; title: string }>;
   checkBank: InteractiveChapterCheckQuestion[];
+};
+
+/** Image shown above a chapter. `url` is https or a SOL course-media path. */
+export type InteractiveChapterImage = {
+  url: string;
+  alt: string;
+  caption?: string;
+};
+
+/** Narration for a chapter, played in the chapter player. */
+export type InteractiveChapterAudio = {
+  url: string;
+  title?: string;
+  /** Shown under the player for accessibility. */
+  transcriptMarkdown?: string;
+};
+
+export type InteractiveChapterCheckSettings = {
+  /** Questions drawn per attempt (default 2). */
+  questionsPerAttempt?: number;
+  /** Percent correct needed to pass an attempt (default 100). */
+  passPercent?: number;
 };
 
 export type InteractiveChapterBody = {
@@ -2230,6 +2264,9 @@ export type InteractiveChapterBody = {
   wrapUpMarkdown?: string;
   /** Ungraded synthesis prompt shown in the chapter player. */
   capstoneMarkdown?: string;
+  headerImage?: InteractiveChapterImage;
+  audio?: InteractiveChapterAudio;
+  check?: InteractiveChapterCheckSettings;
 };
 
 export type OutlineItemBody = {

@@ -9,6 +9,7 @@ import type {
   InteractiveKind,
 } from '@/app/db/schema';
 import { asDate, parseJsonb, rowsFromExecute } from '@/lib/db/rows';
+import type { QuestionStats } from '@/lib/lms/interactiveChapter';
 import { asUuidArray } from '@/lib/db/sqlArrays';
 
 function mapLesson(raw: Record<string, unknown>) {
@@ -181,7 +182,37 @@ export type ChapterSectionProgressRow = {
   attempts: number;
   passed: boolean;
   lastSubmittedAt: Date | null;
+  questionStats: QuestionStats;
+  currentDraw: string[] | null;
+  previousDraw: string[] | null;
 };
+
+function mapChapterProgress(
+  row: Record<string, unknown>,
+  fallbackSectionId = '',
+): ChapterSectionProgressRow {
+  const keys = (v: unknown) =>
+    Array.isArray(v) ? v.map((x) => String(x)) : null;
+  const stats = row.question_stats ?? row.questionStats;
+  return {
+    sectionId: String(row.section_id ?? row.sectionId ?? fallbackSectionId),
+    attempts: Number(row.attempts ?? 0),
+    passed: Boolean(row.passed),
+    lastSubmittedAt: asDate(
+      (row.last_submitted_at ?? row.lastSubmittedAt) as
+        | Date
+        | string
+        | null
+        | undefined,
+    ),
+    questionStats:
+      stats && typeof stats === 'object' && !Array.isArray(stats)
+        ? (stats as QuestionStats)
+        : {},
+    currentDraw: keys(row.current_draw ?? row.currentDraw),
+    previousDraw: keys(row.previous_draw ?? row.previousDraw),
+  };
+}
 
 export async function listChapterSectionProgressDefiner(
   lessonId: string,
@@ -196,18 +227,7 @@ export async function listChapterSectionProgressDefiner(
   const raw = parseJsonb<Record<string, unknown>[]>(
     rowsFromExecute<{ rows: unknown }>(result)[0]?.rows,
   );
-  return (raw ?? []).map((row) => ({
-    sectionId: String(row.section_id ?? row.sectionId ?? ''),
-    attempts: Number(row.attempts ?? 0),
-    passed: Boolean(row.passed),
-    lastSubmittedAt: asDate(
-      (row.last_submitted_at ?? row.lastSubmittedAt) as
-        | Date
-        | string
-        | null
-        | undefined,
-    ),
-  }));
+  return (raw ?? []).map((row) => mapChapterProgress(row));
 }
 
 export async function upsertChapterSectionProgressDefiner(payload: {
@@ -215,6 +235,8 @@ export async function upsertChapterSectionProgressDefiner(payload: {
   studentId: string;
   sectionId: string;
   passed: boolean;
+  /** When set, replaces stats and retires the pending draw. */
+  questionStats?: QuestionStats;
 }): Promise<ChapterSectionProgressRow> {
   const result = await db.execute(sql`
     SELECT sol_upsert_chapter_section_progress(
@@ -227,18 +249,24 @@ export async function upsertChapterSectionProgressDefiner(payload: {
   if (!raw) {
     throw new Error('sol_upsert_chapter_section_progress returned no row');
   }
-  return {
-    sectionId: String(raw.section_id ?? raw.sectionId ?? payload.sectionId),
-    attempts: Number(raw.attempts ?? 0),
-    passed: Boolean(raw.passed),
-    lastSubmittedAt: asDate(
-      (raw.last_submitted_at ?? raw.lastSubmittedAt) as
-        | Date
-        | string
-        | null
-        | undefined,
-    ),
-  };
+  return mapChapterProgress(raw, payload.sectionId);
+}
+
+/** Record the question keys drawn for the student's next attempt. */
+export async function setChapterCheckDrawDefiner(payload: {
+  lessonId: string;
+  studentId: string;
+  sectionId: string;
+  draw: string[];
+}): Promise<ChapterSectionProgressRow> {
+  const result = await db.execute(sql`
+    SELECT sol_set_chapter_check_draw(${JSON.stringify(payload)}::jsonb) AS row
+  `);
+  const raw = parseJsonb<Record<string, unknown>>(
+    rowsFromExecute<{ row: unknown }>(result)[0]?.row,
+  );
+  if (!raw) throw new Error('sol_set_chapter_check_draw returned no row');
+  return mapChapterProgress(raw, payload.sectionId);
 }
 
 function mapInteractive(raw: Record<string, unknown>) {

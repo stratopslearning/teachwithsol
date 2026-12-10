@@ -3,33 +3,145 @@
  * and on lessons.chapter (runtime).
  */
 
-export type InteractiveChapterCheckQuestion = {
-  question: string;
-  options: string[];
-  correctAnswer: string;
-  explanation?: string;
-};
+import type {
+  InteractiveChapterBody,
+  InteractiveChapterCheckQuestion,
+} from '@/app/db/schema';
 
-export type InteractiveChapterSection = {
-  id: string;
-  title: string;
-  markdown: string;
-  subsections?: Array<{ id: string; title: string }>;
-  checkBank: InteractiveChapterCheckQuestion[];
-};
-
-export type InteractiveChapterBody = {
-  kind: 'interactive_chapter';
-  subtitle?: string;
-  learningObjectives: string[];
-  sections: InteractiveChapterSection[];
-  wrapUpMarkdown?: string;
-  capstoneMarkdown?: string;
-};
+export type {
+  InteractiveChapterAudio,
+  InteractiveChapterBody,
+  InteractiveChapterCheckQuestion,
+  InteractiveChapterCheckSettings,
+  InteractiveChapterImage,
+  InteractiveChapterSection,
+} from '@/app/db/schema';
 
 export const CHAPTER_QUESTIONS_PER_ATTEMPT = 2;
 /** Soft floor for publish; authoring build aims for ≥6 per section. */
 export const CHAPTER_MIN_BANK_SIZE = 4;
+export const CHAPTER_MAX_QUESTIONS_PER_ATTEMPT = 20;
+
+/** Per-attempt settings with defaults applied (legacy chapters: 2 questions, all correct). */
+export function chapterCheckSettings(chapter: InteractiveChapterBody): {
+  questionsPerAttempt: number;
+  passPercent: number;
+} {
+  const n = Math.round(chapter.check?.questionsPerAttempt ?? CHAPTER_QUESTIONS_PER_ATTEMPT);
+  const p = Math.round(chapter.check?.passPercent ?? 100);
+  return {
+    questionsPerAttempt: Math.min(Math.max(n, 1), CHAPTER_MAX_QUESTIONS_PER_ATTEMPT),
+    passPercent: Math.min(Math.max(p, 1), 100),
+  };
+}
+
+/** Stable key for a bank question (answers and stats are keyed by question text). */
+export function questionKey(q: { question: string }): string {
+  return q.question.trim().toLowerCase();
+}
+
+/** Per-question history for one student in one chapter section. */
+export type QuestionStat = {
+  seen: number;
+  correct: number;
+  /** Result of the most recent answer. */
+  lastCorrect: boolean;
+  /** Attempt number (1-based) when last answered. */
+  lastAttempt: number;
+};
+export type QuestionStats = Record<string, QuestionStat>;
+
+/**
+ * Lower = asked sooner. Missed last time first, then never seen, then
+ * shaky (some misses), then mastered. Within a tier, least recently seen first.
+ */
+function needScore(stat: QuestionStat | undefined): number {
+  if (!stat) return 1;
+  if (!stat.lastCorrect) return 0;
+  if (stat.correct < stat.seen) return 2;
+  return 3;
+}
+
+/**
+ * Pick `count` questions adapted to this student's history: retest misses,
+ * cover unseen questions, spread across concepts, and avoid repeating the
+ * previous draw when the bank allows. `random` is injectable for tests.
+ */
+export function drawAdaptiveQuestions(
+  bank: InteractiveChapterCheckQuestion[],
+  count: number,
+  stats: QuestionStats = {},
+  previousDraw: string[] = [],
+  random: () => number = Math.random,
+): InteractiveChapterCheckQuestion[] {
+  const take = Math.min(count, bank.length);
+  if (take <= 0) return [];
+  const prev = new Set(previousDraw);
+  // Only avoid the last draw if enough other questions remain.
+  const avoidPrev = bank.filter((q) => !prev.has(questionKey(q))).length >= take;
+
+  const ranked = bank
+    .map((q) => {
+      const stat = stats[questionKey(q)];
+      const repeatPenalty =
+        avoidPrev && prev.has(questionKey(q)) && stat?.lastCorrect !== false ? 10 : 0;
+      return {
+        q,
+        tier: needScore(stat) + repeatPenalty,
+        recency: stat?.lastAttempt ?? 0,
+        jitter: random(),
+      };
+    })
+    .sort((a, b) => a.tier - b.tier || a.recency - b.recency || a.jitter - b.jitter);
+
+  // Greedy pass that prefers a concept not yet picked, within the best tier available.
+  const picked: InteractiveChapterCheckQuestion[] = [];
+  const usedConcepts = new Set<string>();
+  const remaining = [...ranked];
+  while (picked.length < take && remaining.length > 0) {
+    const bestTier = remaining[0].tier;
+    let idx = remaining.findIndex(
+      (r) =>
+        r.tier === bestTier &&
+        (!r.q.concept || !usedConcepts.has(r.q.concept.trim().toLowerCase())),
+    );
+    if (idx < 0) idx = 0;
+    const [chosen] = remaining.splice(idx, 1);
+    picked.push(chosen.q);
+    if (chosen.q.concept) usedConcepts.add(chosen.q.concept.trim().toLowerCase());
+  }
+  // Shuffle presentation order so the hardest-needed question isn't always first.
+  for (let i = picked.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [picked[i], picked[j]] = [picked[j], picked[i]];
+  }
+  return picked;
+}
+
+/** Fold one graded attempt into the stats. */
+export function updateQuestionStats(
+  stats: QuestionStats,
+  results: Array<{ key: string; correct: boolean }>,
+  attempt: number,
+): QuestionStats {
+  const next: QuestionStats = { ...stats };
+  for (const r of results) {
+    const s = next[r.key] ?? { seen: 0, correct: 0, lastCorrect: false, lastAttempt: 0 };
+    next[r.key] = {
+      seen: s.seen + 1,
+      correct: s.correct + (r.correct ? 1 : 0),
+      lastCorrect: r.correct,
+      lastAttempt: attempt,
+    };
+  }
+  return next;
+}
+
+/** Passed when correct/total meets the threshold. */
+export function attemptPassed(correct: number, total: number, passPercent: number): boolean {
+  if (total <= 0) return false;
+  return correct * 100 >= passPercent * total;
+}
 
 export function isInteractiveChapterBody(
   value: unknown,
@@ -60,6 +172,23 @@ export function isInteractiveChapterReady(
   }
 }
 
+/**
+ * The chapter as a student may see it: question banks removed (questions are
+ * drawn and graded server-side), with the bank size kept for display.
+ */
+export function chapterForStudent(
+  chapter: InteractiveChapterBody,
+): InteractiveChapterBody & { sections: Array<{ checkCount: number }> } {
+  return {
+    ...chapter,
+    sections: chapter.sections.map((s) => ({
+      ...s,
+      checkBank: [],
+      checkCount: s.checkBank?.length ?? 0,
+    })),
+  };
+}
+
 /** Flatten chapter sections into markdown for legacy lesson readers / search. */
 export function chapterToMarkdown(chapter: InteractiveChapterBody): string {
   const parts: string[] = [];
@@ -87,36 +216,21 @@ export function chapterToMarkdown(chapter: InteractiveChapterBody): string {
   return parts.filter(Boolean).join('\n\n');
 }
 
-export function pickCheckQuestions(
-  bank: InteractiveChapterCheckQuestion[],
-  count = CHAPTER_QUESTIONS_PER_ATTEMPT,
-): InteractiveChapterCheckQuestion[] {
-  if (bank.length === 0) return [];
-  const shuffled = [...bank].sort(() => Math.random() - 0.5);
-  return shuffled.slice(0, Math.min(count, shuffled.length));
-}
-
-export function gradeCheckAttempt(
-  questions: InteractiveChapterCheckQuestion[],
-  answers: Record<string, string>,
-): { passed: boolean; results: Array<{ index: number; correct: boolean }> } {
-  const results = questions.map((q, index) => {
-    const given = (answers[String(index)] ?? answers[q.question] ?? '')
-      .trim()
-      .toLowerCase();
-    const expected = q.correctAnswer.trim().toLowerCase();
-    return { index, correct: given.length > 0 && given === expected };
-  });
-  const passed =
-    results.length > 0 && results.every((r) => r.correct);
-  return { passed, results };
-}
-
 export function assertValidChapter(
   chapter: InteractiveChapterBody,
 ): void {
   if (!chapter.sections.length) {
     throw new Error('Interactive chapter needs at least one section');
+  }
+  const minBank = Math.max(
+    CHAPTER_MIN_BANK_SIZE,
+    chapterCheckSettings(chapter).questionsPerAttempt,
+  );
+  if (chapter.headerImage && (!chapter.headerImage.url?.trim() || !chapter.headerImage.alt?.trim())) {
+    throw new Error('Header image needs a URL and alt text');
+  }
+  if (chapter.audio && !chapter.audio.url?.trim()) {
+    throw new Error('Chapter audio needs a URL');
   }
   for (const section of chapter.sections) {
     if (!section.title?.trim()) {
@@ -125,9 +239,9 @@ export function assertValidChapter(
     if (!section.markdown?.trim()) {
       throw new Error(`Section “${section.title}” needs reading content`);
     }
-    if ((section.checkBank?.length ?? 0) < CHAPTER_MIN_BANK_SIZE) {
+    if ((section.checkBank?.length ?? 0) < minBank) {
       throw new Error(
-        `Section “${section.title}” needs at least ${CHAPTER_MIN_BANK_SIZE} check questions`,
+        `Section “${section.title}” needs at least ${minBank} check questions`,
       );
     }
     for (const q of section.checkBank) {

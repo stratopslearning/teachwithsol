@@ -60,6 +60,7 @@ export default async function FacultyLessonPreviewPage({
             </a>
           </div>
           <LessonEditClient
+            courseId={courseId}
             lesson={{
               id: lesson.id,
               title: lesson.title,

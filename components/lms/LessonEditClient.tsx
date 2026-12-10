@@ -9,15 +9,66 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import type { InteractiveChapterBody } from '@/lib/lms/interactiveChapter';
+import { resolveMediaUrl } from '@/components/lms/InteractiveChapterPlayer';
+import { uploadCourseMedia } from '@/lib/lms/courseMediaClient';
+import {
+  chapterCheckSettings,
+  type InteractiveChapterBody,
+} from '@/lib/lms/interactiveChapter';
 
 function newId() {
   return crypto.randomUUID().slice(0, 8);
 }
 
+/** File picker button that uploads to course media and returns the URL. */
+function UploadButton({
+  courseId,
+  accept,
+  label,
+  onUploaded,
+  onError,
+}: {
+  courseId: string;
+  accept: string;
+  label: string;
+  onUploaded: (url: string, file: File) => void;
+  onError: (message: string) => void;
+}) {
+  const [uploading, setUploading] = useState(false);
+  return (
+    <Button type="button" variant="outline" size="sm" disabled={uploading} asChild>
+      <label className="cursor-pointer">
+        {uploading ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : null}
+        {uploading ? 'Uploading…' : label}
+        <input
+          type="file"
+          accept={accept}
+          className="sr-only"
+          disabled={uploading}
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (!file) return;
+            setUploading(true);
+            const res = await uploadCourseMedia(courseId, file);
+            setUploading(false);
+            if (res.ok) onUploaded(res.url, file);
+            else onError(res.error);
+          }}
+        />
+      </label>
+    </Button>
+  );
+}
+
+const IMAGE_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif';
+const AUDIO_ACCEPT = '.mp3,.m4a,.aac,.wav,.ogg,.webm,audio/*';
+
 export function LessonEditClient({
+  courseId,
   lesson,
 }: {
+  courseId: string;
   lesson: {
     id: string;
     title: string;
@@ -45,6 +96,21 @@ export function LessonEditClient({
   const [capstone, setCapstone] = useState(
     lesson.chapter?.capstoneMarkdown ?? '',
   );
+  const [headerUrl, setHeaderUrl] = useState(lesson.chapter?.headerImage?.url ?? '');
+  const [headerAlt, setHeaderAlt] = useState(lesson.chapter?.headerImage?.alt ?? '');
+  const [headerCaption, setHeaderCaption] = useState(
+    lesson.chapter?.headerImage?.caption ?? '',
+  );
+  const [audioUrl, setAudioUrl] = useState(lesson.chapter?.audio?.url ?? '');
+  const [audioTitle, setAudioTitle] = useState(lesson.chapter?.audio?.title ?? '');
+  const [transcript, setTranscript] = useState(
+    lesson.chapter?.audio?.transcriptMarkdown ?? '',
+  );
+  const initialCheck = lesson.chapter ? chapterCheckSettings(lesson.chapter) : null;
+  const [perAttempt, setPerAttempt] = useState(
+    String(initialCheck?.questionsPerAttempt ?? 2),
+  );
+  const [passPercent, setPassPercent] = useState(String(initialCheck?.passPercent ?? 100));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
@@ -57,8 +123,42 @@ export function LessonEditClient({
     try {
       let payload: Record<string, unknown> = { title: title.trim() };
       if (isChapter) {
+        const n = Number(perAttempt);
+        const pct = Number(passPercent);
+        if (!Number.isInteger(n) || n < 1 || n > 20) {
+          throw new Error('Questions per attempt must be 1–20');
+        }
+        if (!Number.isInteger(pct) || pct < 1 || pct > 100) {
+          throw new Error('Pass percentage must be 1–100');
+        }
+        if (headerUrl.trim() && !headerAlt.trim()) {
+          throw new Error('Describe the header image (alt text) for screen readers');
+        }
+        const tooSmall = sections.find((s) => s.checkBank.length > 0 && s.checkBank.length < n);
+        if (tooSmall) {
+          throw new Error(
+            `“${tooSmall.title || 'Untitled section'}” has ${tooSmall.checkBank.length} questions — fewer than ${n} per attempt`,
+          );
+        }
         const chapter: InteractiveChapterBody = {
+          // Keep fields this form doesn't edit.
+          ...lesson.chapter,
           kind: 'interactive_chapter',
+          headerImage: headerUrl.trim()
+            ? {
+                url: headerUrl.trim(),
+                alt: headerAlt.trim(),
+                caption: headerCaption.trim() || undefined,
+              }
+            : undefined,
+          audio: audioUrl.trim()
+            ? {
+                url: audioUrl.trim(),
+                title: audioTitle.trim() || undefined,
+                transcriptMarkdown: transcript.trim() || undefined,
+              }
+            : undefined,
+          check: { questionsPerAttempt: n, passPercent: pct },
           subtitle: subtitle.trim() || undefined,
           learningObjectives: objectives
             .split('\n')
@@ -149,6 +249,112 @@ export function LessonEditClient({
         )}
       </div>
 
+      {isChapter ? (
+        <div className="rounded-xl border border-rule/80 bg-surface p-4 space-y-5">
+          <div className="space-y-2">
+            <Label>Header image</Label>
+            {headerUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={resolveMediaUrl(headerUrl)}
+                alt={headerAlt}
+                className="aspect-[21/9] w-full max-w-xl rounded-lg border border-rule/50 object-cover"
+              />
+            ) : null}
+            <div className="flex flex-wrap items-center gap-2">
+              <UploadButton
+                courseId={courseId}
+                accept={IMAGE_ACCEPT}
+                label={headerUrl ? 'Replace image' : 'Upload image'}
+                onUploaded={(url) => setHeaderUrl(url)}
+                onError={setError}
+              />
+              {headerUrl ? (
+                <Button type="button" variant="ghost" size="sm" onClick={() => setHeaderUrl('')}>
+                  Remove
+                </Button>
+              ) : null}
+            </div>
+            <Input
+              value={headerUrl}
+              onChange={(e) => setHeaderUrl(e.target.value)}
+              placeholder="…or paste an https:// image URL"
+            />
+            <Input
+              value={headerAlt}
+              onChange={(e) => setHeaderAlt(e.target.value)}
+              placeholder="Alt text (what the image shows)"
+            />
+            <Input
+              value={headerCaption}
+              onChange={(e) => setHeaderCaption(e.target.value)}
+              placeholder="Caption (optional)"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label>Chapter audio</Label>
+            {audioUrl ? (
+              <audio controls preload="metadata" src={resolveMediaUrl(audioUrl)} className="w-full max-w-xl" />
+            ) : null}
+            <div className="flex flex-wrap items-center gap-2">
+              <UploadButton
+                courseId={courseId}
+                accept={AUDIO_ACCEPT}
+                label={audioUrl ? 'Replace audio' : 'Upload audio'}
+                onUploaded={(url) => setAudioUrl(url)}
+                onError={setError}
+              />
+              {audioUrl ? (
+                <Button type="button" variant="ghost" size="sm" onClick={() => setAudioUrl('')}>
+                  Remove
+                </Button>
+              ) : null}
+            </div>
+            <Input
+              value={audioTitle}
+              onChange={(e) => setAudioTitle(e.target.value)}
+              placeholder="Audio title (optional)"
+            />
+            <Textarea
+              value={transcript}
+              onChange={(e) => setTranscript(e.target.value)}
+              rows={3}
+              placeholder="Transcript (optional, recommended for accessibility)"
+            />
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="check-per-attempt">Knowledge check: questions per attempt</Label>
+              <Input
+                id="check-per-attempt"
+                type="number"
+                min={1}
+                max={20}
+                value={perAttempt}
+                onChange={(e) => setPerAttempt(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="check-pass">Pass at (% correct)</Label>
+              <Input
+                id="check-pass"
+                type="number"
+                min={1}
+                max={100}
+                value={passPercent}
+                onChange={(e) => setPassPercent(e.target.value)}
+              />
+            </div>
+            <p className="text-xs text-ink-muted sm:col-span-2">
+              Questions are drawn from each section’s bank per student: missed
+              questions come back, unseen ones come next, mastered ones last.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
       {isChapter
         ? sections.map((section, index) => (
             <div
@@ -200,6 +406,24 @@ export function LessonEditClient({
                 rows={10}
                 className="font-mono text-sm"
                 placeholder="Section markdown"
+              />
+              <UploadButton
+                courseId={courseId}
+                accept={IMAGE_ACCEPT}
+                label="Insert figure"
+                onUploaded={(url) =>
+                  setSections((prev) =>
+                    prev.map((s) =>
+                      s.id === section.id
+                        ? {
+                            ...s,
+                            markdown: `${s.markdown.trimEnd()}\n\n![Describe the figure](${url} "Figure caption")\n`,
+                          }
+                        : s,
+                    ),
+                  )
+                }
+                onError={setError}
               />
               <p className="text-xs text-ink-muted">
                 Practice bank: {section.checkBank.length} question

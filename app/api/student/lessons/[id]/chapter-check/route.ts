@@ -2,7 +2,11 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { route } from '@/lib/api/route';
-import { submitChapterSectionCheck } from '@/lib/lms/chapterProgress';
+import { ApiError } from '@/lib/api/errors';
+import {
+  drawChapterSectionCheck,
+  submitChapterSectionCheck,
+} from '@/lib/lms/chapterProgress';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,4 +28,20 @@ export const POST = route<{ id: string }, typeof bodySchema>(
         moduleItemId: body.moduleItemId ?? null,
       }),
     ),
+);
+
+/** Questions for the current attempt: `?sectionId=…`. No answers are sent. */
+export const GET = route<{ id: string }>(
+  { auth: 'learner' },
+  async ({ req, params, user }) => {
+    const sectionId = new URL(req.url).searchParams.get('sectionId')?.trim();
+    if (!sectionId) throw ApiError.badRequest('sectionId is required');
+    return NextResponse.json(
+      await drawChapterSectionCheck({
+        studentId: user.id,
+        lessonId: params.id,
+        sectionId,
+      }),
+    );
+  },
 );
