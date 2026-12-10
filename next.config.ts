@@ -130,6 +130,8 @@ const nextConfig: NextConfig = {
         'https://player.vimeo.com',
       ].join(' '),
       "worker-src 'self' blob:",
+      // Chapter narration: same-origin media route redirects to presigned S3.
+      ["media-src 'self' blob:", ...s3ConnectHosts].join(' '),
     ].join('; ');
 
     return [

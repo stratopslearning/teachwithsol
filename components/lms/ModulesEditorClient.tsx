@@ -3,16 +3,18 @@
 import { apiFetch } from '@/lib/api/client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState, useTransition } from 'react';
+import { useMemo, useRef, useState, useTransition } from 'react';
 
 import {
+  ArrowDown,
+  ArrowUp,
   BookOpen,
   Check,
   ChevronDown,
   ChevronRight,
   FileText,
-  GripVertical,
   Lock,
+  Pencil,
   Plus,
   Trash2,
 } from '@/components/icons';
@@ -130,6 +132,103 @@ export function ModulesEditorClient({
   const [error, setError] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [allCollapsed, setAllCollapsed] = useState(false);
+  /** Inline rename: which module/item is being edited and its draft title. */
+  const [editing, setEditing] = useState<{
+    moduleId: string;
+    itemId?: string;
+    value: string;
+  } | null>(null);
+  /** Enter/Escape already handled this edit; ignore the blur that follows. */
+  const renameDone = useRef(false);
+
+  async function patch(url: string, body: Record<string, unknown>) {
+    const res = await apiFetch(url, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(data.error ?? 'Update failed');
+    }
+  }
+
+  async function saveRename() {
+    if (!editing || renameDone.current) return;
+    renameDone.current = true;
+    const value = editing.value.trim();
+    if (!value || value === titleOf(editing)) {
+      if (!value) setError('Title cannot be empty');
+      setEditing(null);
+      return;
+    }
+    setError(null);
+    const base = `/api/lms/courses/${courseId}/modules/${editing.moduleId}`;
+    try {
+      await patch(
+        editing.itemId ? `${base}/items/${editing.itemId}` : base,
+        { title: value },
+      );
+      setEditing(null);
+      startTransition(() => router.refresh());
+    } catch (err) {
+      renameDone.current = false;
+      setError(err instanceof Error ? err.message : 'Rename failed');
+    }
+  }
+
+  /** Swap with a neighbour, then renumber every sibling so positions are distinct. */
+  async function move(
+    list: Array<{ id: string; position?: number }>,
+    index: number,
+    dir: -1 | 1,
+    urlFor: (id: string) => string,
+  ) {
+    const target = index + dir;
+    if (target < 0 || target >= list.length) return;
+    const order = list.map((x) => x.id);
+    [order[index], order[target]] = [order[target], order[index]];
+    setError(null);
+    try {
+      for (let i = 0; i < order.length; i++) {
+        await patch(urlFor(order[i]), { position: i });
+      }
+      startTransition(() => router.refresh());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Reorder failed');
+    }
+  }
+
+  function titleOf(e: { moduleId: string; itemId?: string }): string | undefined {
+    const mod = initialModules.find((x) => x.id === e.moduleId);
+    return e.itemId ? mod?.items.find((i) => i.id === e.itemId)?.title : mod?.title;
+  }
+
+  function startRename(next: { moduleId: string; itemId?: string; value: string }) {
+    renameDone.current = false;
+    setEditing(next);
+  }
+
+  function renameInput(label: string) {
+    if (!editing) return null;
+    return (
+      <Input
+        autoFocus
+        aria-label={label}
+        value={editing.value}
+        onChange={(e) => setEditing({ ...editing, value: e.target.value })}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') void saveRename();
+          if (e.key === 'Escape') {
+            renameDone.current = true;
+            setEditing(null);
+          }
+        }}
+        onBlur={() => void saveRename()}
+        className="h-8 text-sm"
+      />
+    );
+  }
 
   const titleById = useMemo(() => {
     const m = new Map<string, string>();
@@ -389,7 +488,7 @@ export function ModulesEditorClient({
         </div>
       ) : (
         <ul className="space-y-3">
-          {visibleModules.map((m) => {
+          {visibleModules.map((m, moduleIndex) => {
             const isCollapsed = collapsed[m.id] ?? false;
             const prereqNames = (m.prerequisiteModuleIds ?? [])
               .map((id) => titleById.get(id))
@@ -419,9 +518,13 @@ export function ModulesEditorClient({
                     </button>
                   </IconTip>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-semibold text-ink">
-                      {m.title}
-                    </div>
+                    {editing?.moduleId === m.id && !editing.itemId ? (
+                      renameInput('Module title')
+                    ) : (
+                      <div className="truncate text-sm font-semibold text-ink">
+                        {m.title}
+                      </div>
+                    )}
                     <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-muted">
                       {prereqNames.length > 0 ? (
                         <span>Prerequisites: {prereqNames.join(', ')}</span>
@@ -438,6 +541,50 @@ export function ModulesEditorClient({
                   </div>
                   {!studentPreview ? (
                     <div className="flex shrink-0 items-center gap-1">
+                      <IconTip label="Rename module">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-8 p-0"
+                          disabled={pending}
+                          onClick={() => startRename({ moduleId: m.id, value: m.title })}
+                          aria-label={`Rename ${m.title}`}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                      </IconTip>
+                      <IconTip label="Move module up">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-8 p-0"
+                          disabled={pending || moduleIndex === 0}
+                          onClick={() =>
+                            void move(initialModules, moduleIndex, -1, (id) =>
+                              `/api/lms/courses/${courseId}/modules/${id}`,
+                            )
+                          }
+                          aria-label={`Move ${m.title} up`}
+                        >
+                          <ArrowUp className="h-4 w-4" />
+                        </Button>
+                      </IconTip>
+                      <IconTip label="Move module down">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-8 p-0"
+                          disabled={pending || moduleIndex === initialModules.length - 1}
+                          onClick={() =>
+                            void move(initialModules, moduleIndex, 1, (id) =>
+                              `/api/lms/courses/${courseId}/modules/${id}`,
+                            )
+                          }
+                          aria-label={`Move ${m.title} down`}
+                        >
+                          <ArrowDown className="h-4 w-4" />
+                        </Button>
+                      </IconTip>
                       <IconTip
                         label={
                           m.published
@@ -503,7 +650,7 @@ export function ModulesEditorClient({
                         No items in this module
                       </li>
                     ) : (
-                      m.items.map((item) => {
+                      m.items.map((item, itemIndex) => {
                         const Icon = itemIcon(item.type, item.isHeader);
                         const label = reqLabel(item);
                         const kind = typeLabel(item);
@@ -520,13 +667,11 @@ export function ModulesEditorClient({
                               item.isHeader && 'bg-muted/20 font-medium',
                             )}
                           >
-                            {!studentPreview ? (
-                              <GripVertical className="h-3.5 w-3.5 shrink-0 text-ink-faint" />
-                            ) : (
-                              <span className="w-3.5" />
-                            )}
                             <Icon className="h-4 w-4 shrink-0 text-ink-muted" />
                             <div className="min-w-0 flex-1">
+                              {editing?.itemId === item.id ? (
+                                renameInput('Item title')
+                              ) : (
                               <div className="truncate text-ink">
                                 {href ? (
                                   <Link
@@ -546,6 +691,7 @@ export function ModulesEditorClient({
                                   </span>
                                 ) : null}
                               </div>
+                              )}
                               {kind || label ? (
                                 <div className="text-xs text-ink-muted">
                                   {[kind, label].filter(Boolean).join(' · ')}
@@ -607,6 +753,60 @@ export function ModulesEditorClient({
                                   <Check className="h-3.5 w-3.5" />
                                 </button>
                               </IconTip>
+                            ) : null}
+                            {!studentPreview ? (
+                              <div className="flex shrink-0 items-center">
+                                <IconTip label="Rename in module">
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-8 w-8 p-0"
+                                    disabled={pending}
+                                    onClick={() =>
+                                      startRename({
+                                        moduleId: m.id,
+                                        itemId: item.id,
+                                        value: item.title,
+                                      })
+                                    }
+                                    aria-label={`Rename ${item.title}`}
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                  </Button>
+                                </IconTip>
+                                <IconTip label="Move up">
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-8 w-8 p-0"
+                                    disabled={pending || itemIndex === 0}
+                                    onClick={() =>
+                                      void move(m.items, itemIndex, -1, (id) =>
+                                        `/api/lms/courses/${courseId}/modules/${m.id}/items/${id}`,
+                                      )
+                                    }
+                                    aria-label={`Move ${item.title} up`}
+                                  >
+                                    <ArrowUp className="h-3.5 w-3.5" />
+                                  </Button>
+                                </IconTip>
+                                <IconTip label="Move down">
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-8 w-8 p-0"
+                                    disabled={pending || itemIndex === m.items.length - 1}
+                                    onClick={() =>
+                                      void move(m.items, itemIndex, 1, (id) =>
+                                        `/api/lms/courses/${courseId}/modules/${m.id}/items/${id}`,
+                                      )
+                                    }
+                                    aria-label={`Move ${item.title} down`}
+                                  >
+                                    <ArrowDown className="h-3.5 w-3.5" />
+                                  </Button>
+                                </IconTip>
+                              </div>
                             ) : null}
                             {!studentPreview ? (
                               <IconTip label="Remove from module">

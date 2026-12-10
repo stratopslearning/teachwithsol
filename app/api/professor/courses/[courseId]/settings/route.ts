@@ -12,6 +12,7 @@ import { route } from '@/lib/api/route';
 export const dynamic = 'force-dynamic';
 
 const patchSchema = z.object({
+  title: z.string().trim().min(1, 'Course title is required').max(200).optional(),
   aiPolicy: z
     .object({
       mode: z.enum(['hints', 'guided', 'full_after_submit']),
@@ -60,6 +61,7 @@ export const PATCH = route<{ courseId: string }>(
     const body = patchSchema.parse(await readJsonBody(req));
 
     const patch: {
+      title?: string;
       aiPolicy?: ReturnType<typeof parseAiPolicy>;
       subject?: string;
       level?: string;
@@ -74,6 +76,7 @@ export const PATCH = route<{ courseId: string }>(
       }
       patch.aiPolicy = parsed;
     }
+    if (body.title !== undefined) patch.title = body.title;
     if (body.subject !== undefined) patch.subject = body.subject.trim();
     if (body.level !== undefined) patch.level = body.level.trim();
     if (body.feedbackTone !== undefined) {
@@ -81,6 +84,7 @@ export const PATCH = route<{ courseId: string }>(
     }
 
     if (
+      body.title === undefined &&
       body.aiPolicy === undefined &&
       body.subject === undefined &&
       body.level === undefined &&
@@ -97,6 +101,7 @@ export const PATCH = route<{ courseId: string }>(
         .where(eq(courses.id, courseId))
         .returning({
           id: courses.id,
+          title: courses.title,
           aiPolicy: courses.aiPolicy,
           subject: courses.subject,
           level: courses.level,

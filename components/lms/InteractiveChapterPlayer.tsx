@@ -8,13 +8,17 @@ import remarkGfm from 'remark-gfm';
 
 import { Check, ChevronDown, ChevronRight } from '@/components/icons';
 import { Button } from '@/components/ui/button';
+import { withBasePath } from '@/lib/basePath';
 import {
-  CHAPTER_QUESTIONS_PER_ATTEMPT,
-  pickCheckQuestions,
+  attemptPassed,
+  chapterCheckSettings,
+  drawAdaptiveQuestions,
   type InteractiveChapterBody,
-  type InteractiveChapterCheckQuestion,
 } from '@/lib/lms/interactiveChapter';
 import { cn } from '@/lib/utils';
+
+/** A question as shown to the learner (students never receive the answer key). */
+type DrawnQuestion = { question: string; options: string[] };
 
 type SectionProgress = {
   sectionId: string;
@@ -29,29 +33,41 @@ type CheckResult = {
   explanation?: string;
 };
 
+/** Course-media paths (`/api/...`) need the deploy's basePath; https URLs pass through. */
+export function resolveMediaUrl(url: string): string {
+  return url.startsWith('/api/') ? withBasePath(url) : url;
+}
+
 function Markdown({ children }: { children: string }) {
   return (
     <div className="prose prose-sm dark:prose-invert max-w-none prose-headings:font-semibold prose-p:leading-relaxed prose-li:my-0.5 prose-table:text-sm">
-      <ReactMarkdown remarkPlugins={[remarkGfm]}>{children}</ReactMarkdown>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          // `![alt](url "caption")` renders as a captioned figure.
+          img: ({ src, alt, title }) =>
+            typeof src === 'string' && src ? (
+              <span className="not-prose my-6 block">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={resolveMediaUrl(src)}
+                  alt={alt ?? ''}
+                  loading="lazy"
+                  className="mx-auto max-h-[32rem] w-auto max-w-full rounded-lg border border-rule/50"
+                />
+                {title ? (
+                  <span className="mt-2 block text-center text-xs text-ink-muted">
+                    {title}
+                  </span>
+                ) : null}
+              </span>
+            ) : null,
+        }}
+      >
+        {children}
+      </ReactMarkdown>
     </div>
   );
-}
-
-function stripBankForClient(
-  chapter: InteractiveChapterBody,
-): InteractiveChapterBody {
-  return {
-    ...chapter,
-    sections: chapter.sections.map((s) => ({
-      ...s,
-      checkBank: s.checkBank.map((q) => ({
-        question: q.question,
-        options: q.options,
-        correctAnswer: q.correctAnswer,
-        explanation: q.explanation,
-      })),
-    })),
-  };
 }
 
 export function InteractiveChapterPlayer({
@@ -74,16 +90,13 @@ export function InteractiveChapterPlayer({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const chapter = useMemo(
-    () => stripBankForClient(chapterProp),
-    [chapterProp],
-  );
+  const chapter = chapterProp;
+  const settings = useMemo(() => chapterCheckSettings(chapter), [chapter]);
   const [activeIdx, setActiveIdx] = useState(0);
   const [progress, setProgress] = useState<SectionProgress[]>(initialProgress);
   const [outlineOpen, setOutlineOpen] = useState(true);
-  const [attemptQs, setAttemptQs] = useState<
-    InteractiveChapterCheckQuestion[] | null
-  >(null);
+  const [attemptQs, setAttemptQs] = useState<DrawnQuestion[] | null>(null);
+  const [score, setScore] = useState<{ correct: number; total: number } | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [results, setResults] = useState<CheckResult[] | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -100,15 +113,40 @@ export function InteractiveChapterPlayer({
     ? Math.round((passedCount / chapter.sections.length) * 100)
     : 0;
 
-  useEffect(() => {
-    if (!section) return;
-    setAttemptQs(
-      pickCheckQuestions(section.checkBank, CHAPTER_QUESTIONS_PER_ATTEMPT),
-    );
+  /** Preview draws locally from the full bank; students get a server-side adaptive draw. */
+  async function loadAttempt(sectionId: string) {
+    setAttemptQs(null);
     setAnswers({});
     setResults(null);
+    setScore(null);
     setFeedback(null);
     setError(null);
+    if (preview) {
+      const s = chapter.sections.find((x) => x.id === sectionId);
+      setAttemptQs(
+        drawAdaptiveQuestions(s?.checkBank ?? [], settings.questionsPerAttempt),
+      );
+      return;
+    }
+    try {
+      const res = await apiFetch(
+        `/api/student/lessons/${lessonId}/chapter-check?sectionId=${encodeURIComponent(sectionId)}`,
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || 'Could not load the knowledge check');
+        return;
+      }
+      setAttemptQs(data.questions as DrawnQuestion[]);
+    } catch {
+      setError('Could not load the knowledge check');
+    }
+  }
+
+  useEffect(() => {
+    if (!section) return;
+    void loadAttempt(section.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [section?.id]);
 
   function goToSection(idx: number) {
@@ -124,27 +162,37 @@ export function InteractiveChapterPlayer({
     for (const q of attemptQs) {
       const a = answers[q.question];
       if (!a) {
-        setError('Choose an answer for both questions.');
+        setError('Choose an answer for every question.');
         return;
       }
       payload[q.question] = a;
     }
 
     if (preview) {
+      const bank = new Map(
+        section.checkBank.map((q) => [q.question, q] as const),
+      );
       const localResults = attemptQs.map((q) => {
+        const key = bank.get(q.question);
         const selected = payload[q.question] ?? '';
         const correct =
           selected.trim().toLowerCase() ===
-          q.correctAnswer.trim().toLowerCase();
+          (key?.correctAnswer ?? '').trim().toLowerCase();
         return {
           question: q.question,
           correct,
-          correctAnswer: q.correctAnswer,
-          explanation: q.explanation,
+          correctAnswer: key?.correctAnswer ?? '',
+          explanation: key?.explanation,
         };
       });
-      const passed = localResults.every((r) => r.correct);
+      const correctCount = localResults.filter((r) => r.correct).length;
+      const passed = attemptPassed(
+        correctCount,
+        localResults.length,
+        settings.passPercent,
+      );
       setResults(localResults);
+      setScore({ correct: correctCount, total: localResults.length });
       setFeedback(
         passed
           ? 'Nice work — section check passed (preview).'
@@ -186,6 +234,9 @@ export function InteractiveChapterPlayer({
         return;
       }
       setResults(data.results as CheckResult[]);
+      if (typeof data.correctCount === 'number') {
+        setScore({ correct: data.correctCount, total: data.total });
+      }
       setFeedback(
         data.passed
           ? data.chapterComplete
@@ -212,13 +263,7 @@ export function InteractiveChapterPlayer({
 
   function tryAgain() {
     if (!section) return;
-    setAttemptQs(
-      pickCheckQuestions(section.checkBank, CHAPTER_QUESTIONS_PER_ATTEMPT),
-    );
-    setAnswers({});
-    setResults(null);
-    setFeedback(null);
-    setError(null);
+    void loadAttempt(section.id);
   }
 
   if (!section) {
@@ -227,13 +272,26 @@ export function InteractiveChapterPlayer({
     );
   }
 
-  const drawn =
-    attemptQs ??
-    pickCheckQuestions(section.checkBank, CHAPTER_QUESTIONS_PER_ATTEMPT);
+  const drawn = attemptQs ?? [];
 
   return (
     <div className="space-y-8">
       <header className="space-y-4">
+        {chapter.headerImage?.url ? (
+          <figure className="overflow-hidden rounded-xl border border-rule/50 bg-muted">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={resolveMediaUrl(chapter.headerImage.url)}
+              alt={chapter.headerImage.alt}
+              className="aspect-[21/9] w-full object-cover"
+            />
+            {chapter.headerImage.caption ? (
+              <figcaption className="px-4 py-2 text-xs text-ink-muted">
+                {chapter.headerImage.caption}
+              </figcaption>
+            ) : null}
+          </figure>
+        ) : null}
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-ink-faint">
             {courseTitle
@@ -257,7 +315,12 @@ export function InteractiveChapterPlayer({
           <span aria-hidden>·</span>
           <span>Practice only · not graded</span>
           <span aria-hidden>·</span>
-          <span>{CHAPTER_QUESTIONS_PER_ATTEMPT} questions per attempt</span>
+          <span>
+            {settings.questionsPerAttempt} questions per attempt
+            {settings.passPercent < 100
+              ? ` · pass at ${settings.passPercent}%`
+              : ''}
+          </span>
         </div>
 
         <div
@@ -273,6 +336,35 @@ export function InteractiveChapterPlayer({
             style={{ width: `${progressPct}%` }}
           />
         </div>
+
+        {chapter.audio?.url ? (
+          <section
+            aria-label="Listen to this chapter"
+            className="space-y-2 rounded-lg border border-rule/60 bg-surface/40 px-4 py-3"
+          >
+            <p className="text-sm font-medium text-ink">
+              {chapter.audio.title || 'Listen to this chapter'}
+            </p>
+            <audio
+              controls
+              preload="metadata"
+              src={resolveMediaUrl(chapter.audio.url)}
+              className="w-full"
+            >
+              Your browser can’t play this audio.
+            </audio>
+            {chapter.audio.transcriptMarkdown ? (
+              <details className="text-sm">
+                <summary className="cursor-pointer text-ink-muted hover:text-ink">
+                  Transcript
+                </summary>
+                <div className="mt-2">
+                  <Markdown>{chapter.audio.transcriptMarkdown}</Markdown>
+                </div>
+              </details>
+            ) : null}
+          </section>
+        ) : null}
 
         {chapter.learningObjectives?.length ? (
           <details className="group rounded-lg border border-rule/60 bg-surface/40 px-4 py-3">
@@ -411,9 +503,16 @@ export function InteractiveChapterPlayer({
               </span>
             </div>
             <p className="text-sm text-ink-muted">
-              Choose one answer for each question. This does not count toward
-              your grade.
+              Choose one answer for each question
+              {settings.passPercent < 100
+                ? ` — get ${Math.ceil((settings.passPercent / 100) * (drawn.length || settings.questionsPerAttempt))} of ${drawn.length || settings.questionsPerAttempt} right to pass`
+                : ''}
+              . Each new attempt focuses on what you missed. This does not count
+              toward your grade.
             </p>
+            {!attemptQs && !error ? (
+              <p className="text-sm text-ink-muted">Loading questions…</p>
+            ) : null}
 
             <ul className="space-y-6">
               {drawn.map((q, qi) => {
@@ -482,6 +581,7 @@ export function InteractiveChapterPlayer({
             ) : null}
             {feedback ? (
               <p className="text-sm text-ink" role="status">
+                {score ? `${score.correct} of ${score.total} correct. ` : ''}
                 {feedback}
               </p>
             ) : null}
@@ -490,7 +590,7 @@ export function InteractiveChapterPlayer({
               {!results ? (
                 <Button
                   size="sm"
-                  disabled={pending}
+                  disabled={pending || !attemptQs || attemptQs.length === 0}
                   onClick={() => void submitCheck()}
                 >
                   Check answers

@@ -1,5 +1,6 @@
 import { CourseSettingsNavClient } from '@/components/lms/CourseSettingsNavClient';
 import { CourseHubShell } from '@/components/professor/CourseHubShell';
+import { CourseTitleCard } from '@/components/professor/CourseTitleCard';
 import { CourseTutorPolicyCard } from '@/components/professor/CourseTutorPolicyCard';
 import { withBasePath } from '@/lib/basePath';
 import {
@@ -28,9 +29,10 @@ export default async function SettingsPage({
       tools={lms.enabled ? lms.facultyTools : undefined}
       nav={lms.nav}
       studentView={studentView}
-      description="Navigation, syllabus, and course defaults."
+      description="Title, navigation, syllabus, and course defaults."
     >
       <div className="space-y-10">
+        <CourseTitleCard courseId={courseId} initialTitle={course.title} />
         <CourseSettingsNavClient
           courseId={courseId}
           initialNav={lms.nav}

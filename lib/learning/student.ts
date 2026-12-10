@@ -7,6 +7,7 @@ import {
   listChapterSectionProgressDefiner,
 } from '@/lib/db/studentReadDefiners';
 import { assertStudentCanAccessLesson } from '@/lib/learning/access';
+import { chapterForStudent } from '@/lib/lms/interactiveChapter';
 import { isSectionConcluded } from '@/lib/sections/availability';
 
 export type StudentLessonListItem = {
@@ -79,7 +80,12 @@ export async function getStudentLessonDetail(
     studentId,
   );
   const chapterProgress = lesson.chapter
-    ? await listChapterSectionProgressDefiner(lessonId, studentId)
+    ? (await listChapterSectionProgressDefiner(lessonId, studentId)).map((p) => ({
+        sectionId: p.sectionId,
+        attempts: p.attempts,
+        passed: p.passed,
+        lastSubmittedAt: p.lastSubmittedAt,
+      }))
     : [];
 
   const enrolledIds = await fetchActiveSectionIdsForStudentDefiner(studentId);
@@ -90,7 +96,7 @@ export async function getStudentLessonDetail(
     id: lesson.id,
     title: lesson.title,
     markdown: lesson.markdown,
-    chapter: lesson.chapter ?? null,
+    chapter: lesson.chapter ? chapterForStudent(lesson.chapter) : null,
     courseTitle: match?.courseTitle ?? '',
     flashcards: cards.map((c) => ({
       id: c.id,
