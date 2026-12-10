@@ -9,10 +9,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { ChapterQuestionBankEditor } from '@/components/lms/ChapterQuestionBankEditor';
 import { resolveMediaUrl } from '@/components/lms/InteractiveChapterPlayer';
 import { uploadCourseMedia } from '@/lib/lms/courseMediaClient';
 import {
   chapterCheckSettings,
+  cleanQuestion,
+  questionProblem,
   type InteractiveChapterBody,
 } from '@/lib/lms/interactiveChapter';
 
@@ -134,11 +137,23 @@ export function LessonEditClient({
         if (headerUrl.trim() && !headerAlt.trim()) {
           throw new Error('Describe the header image (alt text) for screen readers');
         }
-        const tooSmall = sections.find((s) => s.checkBank.length > 0 && s.checkBank.length < n);
-        if (tooSmall) {
-          throw new Error(
-            `“${tooSmall.title || 'Untitled section'}” has ${tooSmall.checkBank.length} questions — fewer than ${n} per attempt`,
-          );
+        for (const s of sections) {
+          const name = s.title.trim() || 'Untitled section';
+          const bad = s.checkBank.findIndex((q) => questionProblem(q));
+          if (bad >= 0) {
+            throw new Error(
+              `“${name}” question ${bad + 1} ${questionProblem(s.checkBank[bad])}`,
+            );
+          }
+          if (s.checkBank.length < n) {
+            throw new Error(
+              `“${name}” has ${s.checkBank.length} question${s.checkBank.length === 1 ? '' : 's'} — needs at least ${n} (questions per attempt)`,
+            );
+          }
+          const keys = s.checkBank.map((q) => q.question.trim().toLowerCase());
+          if (new Set(keys).size !== keys.length) {
+            throw new Error(`“${name}” has two questions with the same wording`);
+          }
         }
         const chapter: InteractiveChapterBody = {
           // Keep fields this form doesn't edit.
@@ -168,7 +183,7 @@ export function LessonEditClient({
             id: s.id,
             title: s.title.trim(),
             markdown: s.markdown,
-            checkBank: s.checkBank,
+            checkBank: s.checkBank.map(cleanQuestion),
             subsections: s.subsections,
           })),
           wrapUpMarkdown: wrapUp.trim() || undefined,
@@ -425,11 +440,15 @@ export function LessonEditClient({
                 }
                 onError={setError}
               />
-              <p className="text-xs text-ink-muted">
-                Practice bank: {section.checkBank.length} question
-                {section.checkBank.length === 1 ? '' : 's'} (kept as-is when
-                you save reading content).
-              </p>
+              <ChapterQuestionBankEditor
+                bank={section.checkBank}
+                minimum={Math.max(1, Number(perAttempt) || 1)}
+                onChange={(checkBank) =>
+                  setSections((prev) =>
+                    prev.map((s) => (s.id === section.id ? { ...s, checkBank } : s)),
+                  )
+                }
+              />
             </div>
           ))
         : null}

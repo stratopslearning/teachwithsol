@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   attemptPassed,
+  cleanQuestion,
+  questionProblem,
   assertValidChapter,
   chapterCheckSettings,
   drawAdaptiveQuestions,
@@ -94,5 +96,28 @@ describe('attempt scoring', () => {
       sections: [{ id: 's1', title: 'S', markdown: 'text', checkBank: bank.slice(0, 4) }],
     };
     expect(() => assertValidChapter(chapter)).toThrow(/at least 5/);
+  });
+});
+
+describe('question bank editor validation', () => {
+  const ok = { question: 'Q?', options: ['a', 'b', ''], correctAnswer: 'a' };
+
+  it('accepts a complete question and drops empty options', () => {
+    expect(questionProblem(ok)).toBeNull();
+    expect(cleanQuestion({ ...ok, explanation: '  ', concept: ' ROI ' })).toEqual({
+      question: 'Q?',
+      options: ['a', 'b'],
+      correctAnswer: 'a',
+      explanation: undefined,
+      concept: 'ROI',
+    });
+  });
+
+  it('flags incomplete questions', () => {
+    expect(questionProblem({ ...ok, question: ' ' })).toMatch(/text/);
+    expect(questionProblem({ ...ok, options: ['a', ''] })).toMatch(/2 options/);
+    expect(questionProblem({ ...ok, options: ['a', 'A'] })).toMatch(/duplicate/);
+    expect(questionProblem({ ...ok, correctAnswer: '' })).toMatch(/correct/);
+    expect(questionProblem({ ...ok, correctAnswer: 'z' })).toMatch(/correct/);
   });
 });

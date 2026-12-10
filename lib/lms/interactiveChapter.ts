@@ -258,3 +258,28 @@ export function assertValidChapter(
     }
   }
 }
+
+/** Problems that block saving, or null when the question is complete. */
+export function questionProblem(q: InteractiveChapterCheckQuestion): string | null {
+  if (!q.question.trim()) return 'needs question text';
+  const options = q.options.map((o) => o.trim()).filter(Boolean);
+  if (options.length < 2) return 'needs at least 2 options';
+  if (new Set(options.map((o) => o.toLowerCase())).size !== options.length) {
+    return 'has duplicate options';
+  }
+  if (!q.correctAnswer.trim() || !options.includes(q.correctAnswer.trim())) {
+    return 'needs a correct answer';
+  }
+  return null;
+}
+
+/** Trim text and drop empty options before saving. */
+export function cleanQuestion(q: InteractiveChapterCheckQuestion): InteractiveChapterCheckQuestion {
+  return {
+    question: q.question.trim(),
+    options: q.options.map((o) => o.trim()).filter(Boolean),
+    correctAnswer: q.correctAnswer.trim(),
+    explanation: q.explanation?.trim() || undefined,
+    concept: q.concept?.trim() || undefined,
+  };
+}
