@@ -61,7 +61,8 @@ export function ChapterQuestionBankEditor({
   }
 
   const problems = bank.filter((q) => questionProblem(q)).length;
-  const short = Math.max(0, minimum - bank.length);
+  // An empty bank is valid: the section is reading-only.
+  const short = bank.length === 0 ? 0 : Math.max(0, minimum - bank.length);
 
   return (
     <div className="rounded-lg border border-rule/60">
@@ -73,7 +74,9 @@ export function ChapterQuestionBankEditor({
       >
         {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
         <span className="font-medium text-ink">
-          Knowledge check · {bank.length} question{bank.length === 1 ? '' : 's'}
+          {bank.length === 0
+            ? 'Knowledge check · none (reading-only)'
+            : `Knowledge check · ${bank.length} question${bank.length === 1 ? '' : 's'}`}
         </span>
         {short > 0 ? (
           <span className="text-xs text-destructive">needs {short} more</span>
@@ -88,7 +91,10 @@ export function ChapterQuestionBankEditor({
       {open ? (
         <div className="space-y-2 border-t border-rule/60 p-3">
           {bank.length === 0 ? (
-            <p className="text-sm text-ink-muted">No questions yet.</p>
+            <p className="text-sm text-ink-muted">
+              No questions — this section is reading-only and students mark it
+              as read. Add at least {minimum} questions to give it a check.
+            </p>
           ) : null}
           <ol className="space-y-2">
             {bank.map((q, i) => {
