@@ -64,6 +64,8 @@ export function ChapterCheck(p: Props) {
     );
   }
 
+  /** passPercent 0: practice only, any submitted attempt completes the check. */
+  const ungraded = p.passPercent === 0;
   const need = Math.ceil((p.passPercent / 100) * (p.questions?.length || p.questionsPerAttempt));
   const total = p.questions?.length || p.questionsPerAttempt;
   const answered = p.questions?.filter((q) => p.answers[q.question]).length ?? 0;
@@ -76,7 +78,9 @@ export function ChapterCheck(p: Props) {
           Check your understanding
         </h2>
         <p className="text-sm text-ink-muted">
-          {total} questions · get {need} right to pass · practice only, not graded
+          {ungraded
+            ? `${total} questions · practice only, not graded`
+            : `${total} questions · get ${need} right to pass · practice only, not graded`}
         </p>
       </header>
 
@@ -84,7 +88,7 @@ export function ChapterCheck(p: Props) {
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-success/30 bg-success-soft/40 px-5 py-5">
           <p className="flex items-center gap-2 text-sm font-medium text-ink">
             <CheckCircle2 className="h-5 w-5 text-success" />
-            You passed this check.
+            {ungraded ? 'You’ve completed this check.' : 'You passed this check.'}
           </p>
           <Button variant="outline" size="sm" onClick={() => setPracticing(true)}>
             Practice again
@@ -108,12 +112,18 @@ export function ChapterCheck(p: Props) {
               </p>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-ink">
-                  {p.attemptPassed ? 'Passed — nicely done.' : `Not yet — you need ${need} correct.`}
+                  {ungraded
+                    ? 'Done — check your answers against the explanations below.'
+                    : p.attemptPassed
+                      ? 'Passed — nicely done.'
+                      : `Not yet — you need ${need} correct.`}
                 </p>
                 <p className="text-sm text-ink-muted">
-                  {p.attemptPassed
-                    ? 'Review the explanations below, or move on.'
-                    : 'Read the explanations, then try again. Questions you missed come back.'}
+                  {ungraded
+                    ? 'Practice again any time — it isn’t graded.'
+                    : p.attemptPassed
+                      ? 'Review the explanations below, or move on.'
+                      : 'Read the explanations, then try again.'}
                 </p>
               </div>
               <Button

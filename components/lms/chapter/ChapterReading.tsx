@@ -41,10 +41,7 @@ export function ChapterReading({ blocks }: { blocks: ReadingBlock[] }) {
               <h2 className="mb-4 text-xs font-medium uppercase tracking-[0.14em] text-ink-muted">
                 {b.heading}
               </h2>
-              <ChapterMarkdown
-                size="sm"
-                className="prose-p:text-ink-muted prose-p:my-3 prose-em:text-ink"
-              >
+              <ChapterMarkdown size="sm" className="chapter-refs">
                 {b.markdown}
               </ChapterMarkdown>
             </section>

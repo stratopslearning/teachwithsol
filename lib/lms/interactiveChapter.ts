@@ -32,7 +32,8 @@ export function chapterCheckSettings(chapter: InteractiveChapterBody): {
   const p = Math.round(chapter.check?.passPercent ?? 100);
   return {
     questionsPerAttempt: Math.min(Math.max(n, 1), CHAPTER_MAX_QUESTIONS_PER_ATTEMPT),
-    passPercent: Math.min(Math.max(p, 1), 100),
+    // 0 = ungraded: any submitted attempt completes the check.
+    passPercent: Math.min(Math.max(p, 0), 100),
   };
 }
 
@@ -111,11 +112,9 @@ export function drawAdaptiveQuestions(
     picked.push(chosen.q);
     if (chosen.q.concept) usedConcepts.add(chosen.q.concept.trim().toLowerCase());
   }
-  // Shuffle presentation order so the hardest-needed question isn't always first.
-  for (let i = picked.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [picked[i], picked[j]] = [picked[j], picked[i]];
-  }
+  // Present in the author's order (the bank order), not the order of need.
+  const order = new Map(bank.map((q, i) => [q, i]));
+  picked.sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
   return picked;
 }
 
