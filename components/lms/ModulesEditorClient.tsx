@@ -21,6 +21,13 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -71,12 +78,40 @@ function typeLabel(item: Item): string | null {
   return null;
 }
 
+type RequirementType = 'none' | 'view' | 'submit' | 'score_at_least';
+
+/** What "done" means for an item, worded for its type. */
+function requirementOptions(
+  type: string,
+  current?: RequirementType,
+): Array<{ value: RequirementType; label: string }> {
+  const submit =
+    type === 'LESSON'
+      ? 'Complete the chapter'
+      : type === 'QUIZ'
+        ? 'Submit the quiz'
+        : type === 'DISCUSSION' || type === 'TUTOR'
+          ? 'Take part'
+          : type === 'INTERACTIVE'
+            ? 'Complete the activity'
+            : 'Submit';
+  const opts: Array<{ value: RequirementType; label: string }> = [
+    { value: 'none', label: 'Optional' },
+    { value: 'view', label: 'Open it' },
+    { value: 'submit', label: submit },
+  ];
+  if (type === 'QUIZ' || current === 'score_at_least') {
+    opts.push({ value: 'score_at_least', label: 'Score at least 70%' });
+  }
+  return opts;
+}
+
 function reqLabel(item: Item): string | null {
   const r = item.completionRequirement;
   if (!r) return null;
-  if (r.type === 'view') return 'View';
+  if (r.type === 'view') return 'Open it';
   if (r.type === 'submit') {
-    return item.type === 'LESSON' ? 'Section checks' : 'Submit';
+    return requirementOptions(item.type).find((o) => o.value === 'submit')?.label ?? 'Submit';
   }
   if (r.type === 'score_at_least') {
     return `Score ≥ ${r.minPercent ?? 70}%`;
@@ -699,26 +734,27 @@ export function ModulesEditorClient({
                               ) : null}
                             </div>
                             {!studentPreview && !item.isHeader ? (
-                              <select
-                                className="max-w-[9rem] rounded border border-rule bg-background px-1.5 py-1 text-xs"
+                              <Select
                                 value={item.completionRequirement?.type ?? 'none'}
-                                onChange={(e) =>
-                                  void setRequirement(
-                                    m.id,
-                                    item.id,
-                                    e.target.value as
-                                      | 'view'
-                                      | 'submit'
-                                      | 'score_at_least'
-                                      | 'none',
-                                  )
+                                onValueChange={(v) =>
+                                  void setRequirement(m.id, item.id, v as RequirementType)
                                 }
                               >
-                                <option value="none">No requirement</option>
-                                <option value="view">Must view</option>
-                                <option value="submit">Must submit</option>
-                                <option value="score_at_least">Score ≥ 70%</option>
-                              </select>
+                                <SelectTrigger
+                                  size="sm"
+                                  aria-label={`Completion requirement for ${item.title}`}
+                                  className="h-8 w-[11.5rem] shrink-0 text-xs"
+                                >
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent align="end">
+                                  {requirementOptions(item.type, item.completionRequirement?.type).map((o) => (
+                                    <SelectItem key={o.value} value={o.value} className="text-xs">
+                                      {o.label}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
                             ) : null}
                             {!studentPreview && !item.isHeader ? (
                               <IconTip

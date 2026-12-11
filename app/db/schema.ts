@@ -2241,12 +2241,23 @@ export type InteractiveChapterImage = {
   caption?: string;
 };
 
+/** One spoken sentence in a narration, timed against the audio (seconds). */
+export type InteractiveChapterAudioCue = {
+  start: number;
+  end: number;
+  text: string;
+  /** Transcript paragraph the sentence belongs to (0-based). */
+  paragraph: number;
+};
+
 /** Narration for a chapter, played in the chapter player. */
 export type InteractiveChapterAudio = {
   url: string;
   title?: string;
   /** Shown under the player for accessibility. */
   transcriptMarkdown?: string;
+  /** Timed sentences: the transcript highlights along with the audio. */
+  cues?: InteractiveChapterAudioCue[];
 };
 
 export type InteractiveChapterCheckSettings = {
