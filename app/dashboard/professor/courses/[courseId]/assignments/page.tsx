@@ -31,7 +31,7 @@ export default async function Page({
 
   const [groups, activities, teachableSectionIds] = await Promise.all([
     listAssignmentGroupsDefiner(courseId),
-    listCourseActivities({ courseId }),
+    listCourseActivities({ courseId, assignmentsOnly: true }),
     listTeachableSectionIdsForCourse(user, courseId),
   ]);
   const sectionRows = teachableSectionIds.length

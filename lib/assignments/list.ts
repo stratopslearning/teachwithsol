@@ -183,16 +183,25 @@ function entityKey(a: {
 export async function listCourseActivities(opts: {
   courseId: string;
   type?: ActivityType | 'ALL';
+  /** Assignments views: leave out lessons not listed in Assignments (interactive chapters by default). */
+  assignmentsOnly?: boolean;
 }): Promise<ActivityListItem[]> {
-  const { courseId, type = 'ALL' } = opts;
+  const { courseId, type = 'ALL', assignmentsOnly = false } = opts;
 
   // FORCE RLS: bare course_activities / section joins return [] without GUC.
   const { fetchCourseActivitiesDefiner } = await import(
     '@/lib/db/entityScopedReads'
   );
   const rows = await fetchCourseActivitiesDefiner(courseId);
-  const filtered =
+  let filtered =
     type === 'ALL' ? rows : rows.filter((row) => row.type === type);
+  if (assignmentsOnly) {
+    const { fetchHiddenAssignmentLessonIdsDefiner } = await import('@/lib/db/entityScopedReads');
+    const hidden = await fetchHiddenAssignmentLessonIdsDefiner(courseId);
+    if (hidden.size > 0) {
+      filtered = filtered.filter((row) => !(row.lessonId && hidden.has(row.lessonId)));
+    }
+  }
 
   return filtered.map((row) => ({
     id: row.id,

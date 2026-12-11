@@ -34,6 +34,7 @@ function mapLesson(raw: Record<string, unknown>) {
         ? (chapterRaw as import('@/app/db/schema').InteractiveChapterBody)
         : null,
     isActive: Boolean(raw.is_active ?? raw.isActive),
+    showInAssignments: Boolean(raw.show_in_assignments ?? raw.showInAssignments ?? true),
     sourceOutlineItemId: raw.source_outline_item_id
       ? String(raw.source_outline_item_id)
       : raw.sourceOutlineItemId

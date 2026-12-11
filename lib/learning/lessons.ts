@@ -30,6 +30,8 @@ export type CreateLessonInput = {
   flashcards?: Array<{ front: string; back: string }>;
   sourceOutlineItemId?: string | null;
   isActive?: boolean;
+  /** Omit for the default (interactive chapters stay out of Assignments). */
+  showInAssignments?: boolean;
 };
 
 export async function createLessonFromAuthoring(
@@ -78,6 +80,7 @@ export async function createLessonFromAuthoring(
     markdown: markdown || input.title.trim(),
     chapter: hasChapter ? input.chapter : null,
     isActive: input.isActive ?? false,
+    showInAssignments: input.showInAssignments,
     sourceOutlineItemId: input.sourceOutlineItemId ?? null,
     flashcards: (input.flashcards ?? []).filter(
       (c) => c.front?.trim() && c.back?.trim(),
@@ -110,6 +113,8 @@ export async function updateLesson(
     title?: string;
     markdown?: string;
     chapter?: import('@/app/db/schema').InteractiveChapterBody | null;
+    /** List this lesson in Assignments (interactive chapters default to off). */
+    showInAssignments?: boolean;
   },
 ) {
   const { assertCanManageLesson } = await import('@/lib/learning/access');
@@ -138,6 +143,9 @@ export async function updateLesson(
         title,
         markdown: markdown ?? '',
         chapter,
+        ...(input.showInAssignments !== undefined
+          ? { showInAssignments: input.showInAssignments }
+          : {}),
         updatedAt: new Date(),
       })
       .where(eq(lessons.id, lessonId))

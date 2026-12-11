@@ -82,6 +82,20 @@ export async function fetchSectionRowsForCourse(courseId: string) {
   );
 }
 
+/** Lessons in a course that are not listed in Assignments (SECURITY DEFINER). */
+export async function fetchHiddenAssignmentLessonIdsDefiner(courseId: string): Promise<Set<string>> {
+  const result = await db.execute(sql`
+    SELECT sol_course_hidden_assignment_lessons(${courseId}::uuid) AS ids
+  `);
+  const ids = rowsFromExecute<{ ids: unknown }>(result)[0]?.ids;
+  if (Array.isArray(ids)) return new Set(ids.map(String));
+  // Some drivers return Postgres arrays as '{a,b}'.
+  if (typeof ids === 'string') {
+    return new Set(ids.replace(/^\{|\}$/g, '').split(',').filter(Boolean));
+  }
+  return new Set();
+}
+
 /** Course Assignments hub rows + section labels — SECURITY DEFINER. */
 export async function fetchCourseActivitiesDefiner(courseId: string) {
   const result = await db.execute(sql`

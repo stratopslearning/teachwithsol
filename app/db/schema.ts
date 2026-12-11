@@ -1816,6 +1816,8 @@ export const lessons = pgTable(
     /** Shah-style interactive chapter payload (null = classic markdown lesson). */
     chapter: jsonb('chapter').$type<InteractiveChapterBody | null>(),
     isActive: boolean('is_active').default(false).notNull(),
+    /** Listed in Assignments (interactive chapters default to false: they live in Modules). */
+    showInAssignments: boolean('show_in_assignments').default(true).notNull(),
     sourceOutlineItemId: uuid('source_outline_item_id'),
     deletedAt: ts('deleted_at'),
     createdAt: ts('created_at').defaultNow().notNull(),

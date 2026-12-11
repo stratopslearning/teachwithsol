@@ -78,7 +78,7 @@ export default async function ProfessorCourseHubPage({
   ] = await Promise.all([
     fetchCourseHubMeta(courseId),
     listCopySourceOfferings(user, courseId),
-    listCourseActivities({ courseId }),
+    listCourseActivities({ courseId, assignmentsOnly: true }),
     fetchSectionLearnerCounts(sectionIds),
     getAttentionItemsForProfessor(user.id, {
       sectionIds,

@@ -1,4 +1,4 @@
--- Live definition of sol_create_lesson() (last changed in drizzle/0105_publish_lesson_interactive_rls.sql).
+-- Live definition of sol_create_lesson() (last changed in drizzle/0120_lesson_assignment_visibility.sql).
 -- Edit here, then run `npm run db:functions:migrate` to write the migration.
 
 CREATE OR REPLACE FUNCTION sol_create_lesson(p_payload jsonb)
@@ -37,7 +37,7 @@ BEGIN
 
   INSERT INTO lessons (
     professor_id, course_id, tenant_id, offering_id, title, markdown, chapter,
-    is_active, source_outline_item_id
+    is_active, source_outline_item_id, show_in_assignments
   ) VALUES (
     v_professor, v_course, v_tenant, v_offering,
     COALESCE(NULLIF(trim(p_payload->>'title'), ''), 'Untitled lesson'),
@@ -49,7 +49,12 @@ BEGIN
       ELSE NULL
     END,
     COALESCE((p_payload->>'isActive')::boolean, false),
-    NULLIF(p_payload->>'sourceOutlineItemId', '')::uuid
+    NULLIF(p_payload->>'sourceOutlineItemId', '')::uuid,
+    -- Interactive chapters stay out of Assignments unless asked for.
+    COALESCE(
+      (p_payload->>'showInAssignments')::boolean,
+      NOT (p_payload ? 'chapter' AND jsonb_typeof(p_payload->'chapter') = 'object')
+    )
   )
   RETURNING id INTO v_id;
 

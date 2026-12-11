@@ -1,4 +1,4 @@
--- Live definition of sol_student_activities_bundle() (last changed in drizzle/0109_student_force_rls_crud.sql).
+-- Live definition of sol_student_activities_bundle() (last changed in drizzle/0120_lesson_assignment_visibility.sql).
 -- Edit here, then run `npm run db:functions:migrate` to write the migration.
 
 CREATE OR REPLACE FUNCTION sol_student_activities_bundle(
@@ -28,10 +28,14 @@ BEGIN
   FROM quiz_sections qs
   WHERE qs.section_id = ANY(p_section_ids);
 
+  -- Lessons hidden from Assignments (interactive chapters by default) are
+  -- reached through Modules instead.
   SELECT COALESCE(array_agg(DISTINCT ls.lesson_id), ARRAY[]::uuid[])
   INTO v_lesson_ids
   FROM lesson_sections ls
-  WHERE ls.section_id = ANY(p_section_ids);
+  JOIN lessons l ON l.id = ls.lesson_id
+  WHERE ls.section_id = ANY(p_section_ids)
+    AND l.show_in_assignments;
 
   SELECT COALESCE(array_agg(DISTINCT cs.chatbot_id), ARRAY[]::uuid[])
   INTO v_chatbot_ids
