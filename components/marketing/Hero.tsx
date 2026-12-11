@@ -1,5 +1,6 @@
 "use client";
 
+import { solHref } from "@/lib/solHosts";
 import { apiFetch } from "@/lib/api/client";
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
@@ -41,7 +42,9 @@ export function Hero() {
 
   const primaryHref = dbUser?.areas
     ? resolveMarketingDashboardHref(dbUser.areas, Boolean(dbUser.paid))
-    : null;
+    : isSignedIn
+      ? solHref("/dashboard")
+      : null;
 
   const primaryLabel = dbUser?.areas
     ? marketingDashboardCtaLabel(dbUser.areas, Boolean(dbUser.paid))

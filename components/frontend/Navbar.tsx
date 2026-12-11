@@ -108,9 +108,11 @@ export function Navbar({ variant = "landing" }: NavbarProps) {
     return () => window.removeEventListener("scroll", onScroll);
   }, [raw, solid]);
 
+  // Signed in but the profile hasn't loaded (or failed): /dashboard routes
+  // them to the right place, so never leave a signed-in visitor without a way in.
   const dashboardHref = dbUser?.areas
     ? resolveMarketingDashboardHref(dbUser.areas, Boolean(dbUser.paid))
-    : null;
+    : solHref("/dashboard");
   const deskCtaLabel = dbUser?.areas
     ? marketingDashboardCtaLabel(dbUser.areas, Boolean(dbUser.paid))
     : "Open desk";
@@ -175,15 +177,11 @@ export function Navbar({ variant = "landing" }: NavbarProps) {
                     Book a demo
                   </a>
                 </Button>
-              ) : isSignedIn && dbUser ? (
+              ) : isSignedIn ? (
                 <>
-                  {dashboardHref ? (
-                    <Button asChild size="sm" className="rounded-full px-4">
-                      <a href={dashboardHref}>
-                        {deskCtaLabel}
-                      </a>
-                    </Button>
-                  ) : null}
+                  <Button asChild size="sm" className="rounded-full px-4">
+                    <a href={dashboardHref}>{deskCtaLabel}</a>
+                  </Button>
                   <ThemedUserButton />
                 </>
               ) : (
@@ -264,11 +262,9 @@ export function Navbar({ variant = "landing" }: NavbarProps) {
                   </a>
                 </Button>
               ) : isSignedIn ? (
-                dashboardHref ? (
-                  <Button asChild className="w-full rounded-full">
-                    <a href={dashboardHref}>Open desk</a>
-                  </Button>
-                ) : null
+                <Button asChild className="w-full rounded-full">
+                  <a href={dashboardHref}>{deskCtaLabel}</a>
+                </Button>
               ) : (
                 <>
                   <Button

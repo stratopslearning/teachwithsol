@@ -107,6 +107,18 @@ function solHostRedirect(req: {
 export default clerkMiddleware(async (auth, req) => {
   const { pathname } = req.nextUrl;
 
+  // The app host has no home page: '/' normally goes to the marketing site.
+  // A signed-in person landing there (Clerk's default after sign-up or
+  // sign-in, a bookmark) belongs in the app, so route them via /dashboard.
+  if (
+    pathname === '/' &&
+    !BASE_PATH &&
+    classifySolHost(req.headers.get('host') ?? '') === 'app'
+  ) {
+    const { userId } = await auth();
+    if (userId) return redirectWithinApp('/dashboard', req);
+  }
+
   const hostGate = solHostRedirect(req);
   if (hostGate) return hostGate;
 
