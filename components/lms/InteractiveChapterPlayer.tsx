@@ -103,6 +103,12 @@ export function InteractiveChapterPlayer({
   const [error, setError] = useState<string | null>(null);
 
   const section = chapter.sections[activeIdx];
+  /** Students get bank-less sections with checkCount; preview has the full bank. */
+  const bankSize = (s: (typeof chapter.sections)[number] | undefined) =>
+    s ? ((s as { checkCount?: number }).checkCount ?? s.checkBank.length) : 0;
+  const readingOnly = bankSize(section) === 0;
+  const hasAnyCheck = chapter.sections.some((s) => bankSize(s) > 0);
+  const [marking, setMarking] = useState(false);
   const passedCount = progress.filter((p) => p.passed).length;
   const sectionProg = progress.find((p) => p.sectionId === section?.id);
   const displayAttempt = Math.max(
@@ -144,7 +150,7 @@ export function InteractiveChapterPlayer({
   }
 
   useEffect(() => {
-    if (!section) return;
+    if (!section || readingOnly) return;
     void loadAttempt(section.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [section?.id]);
@@ -153,6 +159,43 @@ export function InteractiveChapterPlayer({
     setActiveIdx(idx);
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  async function markRead() {
+    if (!section) return;
+    setError(null);
+    const done = () =>
+      setProgress((prev) => [
+        ...prev.filter((p) => p.sectionId !== section.id),
+        { sectionId: section.id, attempts: sectionProg?.attempts ?? 0, passed: true },
+      ]);
+    if (preview) {
+      done();
+      return;
+    }
+    setMarking(true);
+    try {
+      const res = await apiFetch(`/api/student/lessons/${lessonId}/chapter-check`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sectionId: section.id,
+          markRead: true,
+          moduleItemId: moduleItemId ?? null,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || 'Could not save');
+        return;
+      }
+      done();
+      startTransition(() => router.refresh());
+    } catch {
+      setError('Could not save');
+    } finally {
+      setMarking(false);
     }
   }
 
@@ -283,7 +326,7 @@ export function InteractiveChapterPlayer({
             <img
               src={resolveMediaUrl(chapter.headerImage.url)}
               alt={chapter.headerImage.alt}
-              className="aspect-[21/9] w-full object-cover"
+              className="aspect-[3/1] w-full object-cover"
             />
             {chapter.headerImage.caption ? (
               <figcaption className="px-4 py-2 text-xs text-ink-muted">
@@ -310,17 +353,22 @@ export function InteractiveChapterPlayer({
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-muted">
           <span>
-            {passedCount} of {chapter.sections.length} checks done
+            {passedCount} of {chapter.sections.length}{' '}
+            {hasAnyCheck ? 'sections done' : 'read'}
           </span>
-          <span aria-hidden>·</span>
-          <span>Practice only · not graded</span>
-          <span aria-hidden>·</span>
-          <span>
-            {settings.questionsPerAttempt} questions per attempt
-            {settings.passPercent < 100
-              ? ` · pass at ${settings.passPercent}%`
-              : ''}
-          </span>
+          {hasAnyCheck ? (
+            <>
+              <span aria-hidden>·</span>
+              <span>Practice only · not graded</span>
+              <span aria-hidden>·</span>
+              <span>
+                {settings.questionsPerAttempt} questions per attempt
+                {settings.passPercent < 100
+                  ? ` · pass at ${settings.passPercent}%`
+                  : ''}
+              </span>
+            </>
+          ) : null}
         </div>
 
         <div
@@ -480,16 +528,45 @@ export function InteractiveChapterPlayer({
 
             <Markdown>{section.markdown}</Markdown>
 
-            <p>
-              <a
-                href="#knowledge-check"
-                className="text-sm font-medium text-brand hover:underline"
-              >
-                Go to knowledge check ↓
-              </a>
-            </p>
+            {readingOnly ? null : (
+              <p>
+                <a
+                  href="#knowledge-check"
+                  className="text-sm font-medium text-brand hover:underline"
+                >
+                  Go to knowledge check ↓
+                </a>
+              </p>
+            )}
           </article>
 
+          {readingOnly ? (
+            <section
+              id="knowledge-check"
+              className="scroll-mt-24 space-y-3 border-t border-rule/70 pt-8"
+            >
+              {sectionProg?.passed ? (
+                <p className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400" role="status">
+                  <Check className="h-4 w-4" />
+                  Marked as read
+                </p>
+              ) : (
+                <>
+                  <p className="text-sm text-ink-muted">
+                    Finished reading? Mark it as read to complete this section.
+                  </p>
+                  <Button size="sm" disabled={pending || marking} onClick={() => void markRead()}>
+                    {marking ? 'Saving…' : 'Mark as read'}
+                  </Button>
+                </>
+              )}
+              {error ? (
+                <p className="text-sm text-destructive" role="alert">
+                  {error}
+                </p>
+              ) : null}
+            </section>
+          ) : (
           <section
             id="knowledge-check"
             className="scroll-mt-24 space-y-4 border-t border-rule/70 pt-8"
@@ -602,6 +679,7 @@ export function InteractiveChapterPlayer({
               )}
             </div>
           </section>
+          )}
 
           {activeIdx === chapter.sections.length - 1 &&
           (chapter.wrapUpMarkdown || chapter.capstoneMarkdown) ? (

@@ -52,6 +52,9 @@ export async function drawChapterSectionCheck(opts: {
     opts.sectionId,
   );
   const settings = chapterCheckSettings(chapter);
+  if (section.checkBank.length === 0) {
+    return { questions: [], ...settings };
+  }
   const bankByKey = new Map(section.checkBank.map((q) => [questionKey(q), q]));
   const want = Math.min(settings.questionsPerAttempt, section.checkBank.length);
 
@@ -152,6 +155,82 @@ export async function submitChapterSectionCheck(opts: {
     questionStats,
   });
 
+  const completion = await recordChapterCompletion({
+    studentId: opts.studentId,
+    lessonId: opts.lessonId,
+    courseId: lesson.courseId,
+    sectionIds: chapter.sections.map((s) => s.id),
+    justPassed: passed ? opts.sectionId : null,
+    moduleItemId: opts.moduleItemId ?? null,
+  });
+
+  return {
+    passed,
+    correctCount,
+    total: results.length,
+    passPercent: settings.passPercent,
+    results,
+    progress: {
+      sectionId: progress.sectionId,
+      attempts: progress.attempts,
+      passed: progress.passed,
+    },
+    ...completion,
+  };
+}
+
+/**
+ * Complete a reading-only section (one with no check questions). Like a
+ * passed check, it counts toward finishing the chapter.
+ */
+export async function markChapterSectionRead(opts: {
+  studentId: string;
+  lessonId: string;
+  sectionId: string;
+  moduleItemId?: string | null;
+}) {
+  const { lesson, chapter, section } = await loadChapterSection(
+    opts.studentId,
+    opts.lessonId,
+    opts.sectionId,
+  );
+  if (section.checkBank.length > 0) {
+    throw ApiError.badRequest('This section has a knowledge check — answer it to complete the section');
+  }
+  const progress = await upsertChapterSectionProgressDefiner({
+    lessonId: opts.lessonId,
+    studentId: opts.studentId,
+    sectionId: opts.sectionId,
+    passed: true,
+  });
+  const completion = await recordChapterCompletion({
+    studentId: opts.studentId,
+    lessonId: opts.lessonId,
+    courseId: lesson.courseId,
+    sectionIds: chapter.sections.map((s) => s.id),
+    justPassed: opts.sectionId,
+    moduleItemId: opts.moduleItemId ?? null,
+  });
+  return {
+    passed: true,
+    progress: {
+      sectionId: progress.sectionId,
+      attempts: progress.attempts,
+      passed: progress.passed,
+    },
+    ...completion,
+  };
+}
+
+/** Lesson + module-item completion once every section is passed or read. */
+async function recordChapterCompletion(opts: {
+  studentId: string;
+  lessonId: string;
+  courseId: string;
+  sectionIds: string[];
+  justPassed: string | null;
+  moduleItemId: string | null;
+}) {
   const allProgress = await listChapterSectionProgressDefiner(
     opts.lessonId,
     opts.studentId,
@@ -159,11 +238,8 @@ export async function submitChapterSectionCheck(opts: {
   const passedIds = new Set(
     allProgress.filter((p) => p.passed).map((p) => p.sectionId),
   );
-  if (passed) passedIds.add(opts.sectionId);
-
-  const allSectionsDone = chapter.sections.every((s) =>
-    passedIds.has(s.id),
-  );
+  if (opts.justPassed) passedIds.add(opts.justPassed);
+  const allSectionsDone = opts.sectionIds.every((id) => passedIds.has(id));
 
   if (allSectionsDone) {
     await upsertLessonProgressDefiner({
@@ -171,14 +247,8 @@ export async function submitChapterSectionCheck(opts: {
       studentId: opts.studentId,
       status: 'COMPLETED',
     });
-
-    let moduleItemId = opts.moduleItemId ?? null;
-    if (!moduleItemId) {
-      moduleItemId = await findModuleItemIdForLesson(
-        lesson.courseId,
-        opts.lessonId,
-      );
-    }
+    const moduleItemId =
+      opts.moduleItemId ?? (await findModuleItemIdForLesson(opts.courseId, opts.lessonId));
     if (moduleItemId) {
       try {
         await completeModuleItemDefiner({
@@ -196,20 +266,9 @@ export async function submitChapterSectionCheck(opts: {
       status: 'STARTED',
     });
   }
-
   return {
-    passed,
-    correctCount,
-    total: results.length,
-    passPercent: settings.passPercent,
-    results,
-    progress: {
-      sectionId: progress.sectionId,
-      attempts: progress.attempts,
-      passed: progress.passed,
-    },
-    sectionsPassed: passedIds.size,
-    sectionsTotal: chapter.sections.length,
+    sectionsPassed: opts.sectionIds.filter((id) => passedIds.has(id)).length,
+    sectionsTotal: opts.sectionIds.length,
     chapterComplete: allSectionsDone,
   };
 }

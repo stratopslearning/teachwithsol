@@ -145,9 +145,10 @@ export function LessonEditClient({
               `“${name}” question ${bad + 1} ${questionProblem(s.checkBank[bad])}`,
             );
           }
-          if (s.checkBank.length < n) {
+          // No questions = reading-only section (students mark it read).
+          if (s.checkBank.length > 0 && s.checkBank.length < n) {
             throw new Error(
-              `“${name}” has ${s.checkBank.length} question${s.checkBank.length === 1 ? '' : 's'} — needs at least ${n} (questions per attempt)`,
+              `“${name}” has ${s.checkBank.length} question${s.checkBank.length === 1 ? '' : 's'} — add more (at least ${n}, the questions per attempt) or remove them all to make it reading-only`,
             );
           }
           const keys = s.checkBank.map((q) => q.question.trim().toLowerCase());
@@ -273,7 +274,7 @@ export function LessonEditClient({
               <img
                 src={resolveMediaUrl(headerUrl)}
                 alt={headerAlt}
-                className="aspect-[21/9] w-full max-w-xl rounded-lg border border-rule/50 object-cover"
+                className="aspect-[3/1] w-full max-w-xl rounded-lg border border-rule/50 object-cover"
               />
             ) : null}
             <div className="flex flex-wrap items-center gap-2">
