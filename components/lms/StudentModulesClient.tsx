@@ -92,13 +92,17 @@ function reqHint(item: Item): string | null {
   if (item.completed) {
     if (r.type === 'view') return 'Viewed';
     if (r.type === 'submit') {
-      return item.type === 'LESSON' ? 'Section checks complete' : 'Submitted';
+      return item.type === 'LESSON' ? 'Completed' : 'Submitted';
     }
     return 'Completed';
   }
-  if (r.type === 'view') return 'Must view';
+  if (r.type === 'view') return 'Open to complete';
   if (r.type === 'submit') {
-    return item.type === 'LESSON' ? 'Complete section checks' : 'Must submit';
+    return item.type === 'LESSON'
+      ? 'Complete the chapter'
+      : item.type === 'QUIZ'
+        ? 'Submit the quiz'
+        : 'Submit to complete';
   }
   if (r.type === 'score_at_least') {
     return `Score at least ${r.minPercent ?? 70}%`;

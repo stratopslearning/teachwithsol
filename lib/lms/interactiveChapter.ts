@@ -10,6 +10,7 @@ import type {
 
 export type {
   InteractiveChapterAudio,
+  InteractiveChapterAudioCue,
   InteractiveChapterBody,
   InteractiveChapterCheckQuestion,
   InteractiveChapterCheckSettings,
