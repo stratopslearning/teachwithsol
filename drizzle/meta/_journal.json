@@ -841,6 +841,13 @@
       "when": 1796945017563,
       "tag": "0119_chapter_adaptive_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1796957731551,
+      "tag": "0120_lesson_assignment_visibility",
+      "breakpoints": true
     }
   ]
 }

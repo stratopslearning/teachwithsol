@@ -8,6 +8,7 @@ import { Loader2, Plus, Trash2 } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { ChapterQuestionBankEditor } from '@/components/lms/ChapterQuestionBankEditor';
 import { resolveMediaUrl } from '@/components/lms/InteractiveChapterPlayer';
@@ -77,6 +78,7 @@ export function LessonEditClient({
     title: string;
     markdown: string;
     chapter: InteractiveChapterBody | null;
+    showInAssignments?: boolean;
   };
 }) {
   const router = useRouter();
@@ -114,6 +116,9 @@ export function LessonEditClient({
     String(initialCheck?.questionsPerAttempt ?? 2),
   );
   const [passPercent, setPassPercent] = useState(String(initialCheck?.passPercent ?? 100));
+  const [showInAssignments, setShowInAssignments] = useState(
+    lesson.showInAssignments ?? !lesson.chapter,
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
@@ -124,7 +129,7 @@ export function LessonEditClient({
     setBusy(true);
     setError(null);
     try {
-      let payload: Record<string, unknown> = { title: title.trim() };
+      let payload: Record<string, unknown> = { title: title.trim(), showInAssignments };
       if (isChapter) {
         const n = Number(perAttempt);
         const pct = Number(passPercent);
@@ -227,6 +232,21 @@ export function LessonEditClient({
             id="lesson-title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
+          />
+        </div>
+        <div className="flex items-start justify-between gap-4 rounded-lg border border-rule/60 px-3 py-3">
+          <div>
+            <Label htmlFor="lesson-in-assignments">Show in Assignments</Label>
+            <p className="mt-0.5 text-xs text-ink-muted">
+              {isChapter
+                ? 'Off by default: students reach chapters through Modules. Turn on to also list it as an assignment.'
+                : 'List this lesson on the Assignments page.'}
+            </p>
+          </div>
+          <Switch
+            id="lesson-in-assignments"
+            checked={showInAssignments}
+            onCheckedChange={setShowInAssignments}
           />
         </div>
         {isChapter ? (

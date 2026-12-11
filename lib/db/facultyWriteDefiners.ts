@@ -434,6 +434,8 @@ export async function createLessonDefiner(payload: {
   markdown: string;
   chapter?: import('@/app/db/schema').InteractiveChapterBody | null;
   isActive?: boolean;
+  /** Omit for the default: interactive chapters are not listed in Assignments. */
+  showInAssignments?: boolean;
   sourceOutlineItemId?: string | null;
   flashcards?: Array<{ front: string; back: string }>;
   /** Optional FORCE RLS hint — set before courses lookup in the DEFINER. */

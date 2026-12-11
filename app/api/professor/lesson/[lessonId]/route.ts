@@ -15,11 +15,14 @@ export const PATCH = route<{ lessonId: string }>(
       title?: string;
       markdown?: string;
       chapter?: InteractiveChapterBody | null;
+      showInAssignments?: unknown;
     };
     const updated = await updateLesson(user, lessonId, {
       title: body.title,
       markdown: body.markdown,
       chapter: body.chapter,
+      showInAssignments:
+        typeof body.showInAssignments === 'boolean' ? body.showInAssignments : undefined,
     });
     return NextResponse.json({
       lesson: {
@@ -27,6 +30,7 @@ export const PATCH = route<{ lessonId: string }>(
         title: updated.title,
         markdown: updated.markdown,
         chapter: updated.chapter,
+        showInAssignments: updated.showInAssignments,
       },
     });
   },

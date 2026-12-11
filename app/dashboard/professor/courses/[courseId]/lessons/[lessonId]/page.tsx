@@ -66,6 +66,7 @@ export default async function FacultyLessonPreviewPage({
               title: lesson.title,
               markdown: lesson.markdown,
               chapter,
+              showInAssignments: lesson.showInAssignments,
             }}
           />
         </div>
