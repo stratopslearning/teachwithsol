@@ -119,6 +119,11 @@ export default function RootLayout({
         <ClerkProvider
           signInUrl={withBasePath("/login")}
           signUpUrl={withBasePath("/signup")}
+          // Clerk's own default after auth is "/", which on the app host is
+          // the marketing site. Flows that don't use our widgets' fallback
+          // (OAuth callbacks, verification in another tab) land here instead.
+          signInFallbackRedirectUrl={withBasePath("/dashboard")}
+          signUpFallbackRedirectUrl={withBasePath("/dashboard")}
           localization={authLocalization}
           // Satellite multi-domain props are env-gated; Clerk's satellite
           // overload requires proxyUrl/router* that we intentionally omit
