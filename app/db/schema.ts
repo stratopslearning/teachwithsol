@@ -2263,7 +2263,7 @@ export type InteractiveChapterAudio = {
 export type InteractiveChapterCheckSettings = {
   /** Questions drawn per attempt (default 2). */
   questionsPerAttempt?: number;
-  /** Percent correct needed to pass an attempt (default 100). */
+  /** Percent correct needed to pass an attempt (default 100; 0 = ungraded, any attempt completes). */
   passPercent?: number;
 };
 

@@ -121,3 +121,22 @@ describe('question bank editor validation', () => {
     expect(questionProblem({ ...ok, correctAnswer: 'z' })).toMatch(/correct/);
   });
 });
+
+describe('ungraded checks and authored order', () => {
+  it('treats passPercent 0 as ungraded: any submitted attempt passes', () => {
+    const chapter = {
+      kind: 'interactive_chapter',
+      learningObjectives: [],
+      sections: [],
+      check: { passPercent: 0 },
+    } as InteractiveChapterBody;
+    expect(chapterCheckSettings(chapter).passPercent).toBe(0);
+    expect(attemptPassed(0, 5, 0)).toBe(true);
+    expect(attemptPassed(0, 0, 0)).toBe(false);
+  });
+
+  it('presents drawn questions in the bank order', () => {
+    const drawn = drawAdaptiveQuestions(bank.slice(0, 5), 5, {}, [], Math.random);
+    expect(drawn.map(questionKey)).toEqual(bank.slice(0, 5).map(questionKey));
+  });
+});

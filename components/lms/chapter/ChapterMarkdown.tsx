@@ -69,16 +69,7 @@ export function ChapterMarkdown({
   className?: string;
 }) {
   return (
-    <div
-      className={cn(
-        'prose dark:prose-invert max-w-none',
-        'prose-headings:font-display prose-headings:font-normal prose-headings:text-ink',
-        'prose-p:text-ink prose-li:text-ink prose-strong:text-ink prose-a:text-brand',
-        'prose-li:my-1 prose-ul:my-4 prose-ol:my-4 marker:text-ink-faint',
-        size === 'base' ? 'prose-base prose-p:leading-[1.8]' : 'prose-sm prose-p:leading-relaxed',
-        className,
-      )}
-    >
+    <div data-size={size} className={cn('chapter-prose', className)}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{

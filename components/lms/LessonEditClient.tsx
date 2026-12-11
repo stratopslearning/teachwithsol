@@ -131,8 +131,8 @@ export function LessonEditClient({
         if (!Number.isInteger(n) || n < 1 || n > 20) {
           throw new Error('Questions per attempt must be 1–20');
         }
-        if (!Number.isInteger(pct) || pct < 1 || pct > 100) {
-          throw new Error('Pass percentage must be 1–100');
+        if (!Number.isInteger(pct) || pct < 0 || pct > 100) {
+          throw new Error('Pass percentage must be 0–100 (0 = ungraded)');
         }
         if (headerUrl.trim() && !headerAlt.trim()) {
           throw new Error('Describe the header image (alt text) for screen readers');
@@ -353,11 +353,11 @@ export function LessonEditClient({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="check-pass">Pass at (% correct)</Label>
+              <Label htmlFor="check-pass">Pass at (% correct, 0 = ungraded)</Label>
               <Input
                 id="check-pass"
                 type="number"
-                min={1}
+                min={0}
                 max={100}
                 value={passPercent}
                 onChange={(e) => setPassPercent(e.target.value)}
